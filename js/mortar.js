@@ -26,7 +26,7 @@ export class MortarController {
     const startHold = () => {
       if (!this.active) return;
       this.holding = true;
-      this._nudge(4.5);
+      this._nudge(5);
     };
     const stopHold = () => {
       this.holding = false;
@@ -112,7 +112,7 @@ export class MortarController {
 
     if (this.holding) {
       this.pestlePhase += dt * 8.5;
-      this.progress = Math.min(100, this.progress + dt * 18);
+      this.progress = Math.min(100, this.progress + dt * 12.5);
       if (Math.random() < 0.3) this._spawnDust(2);
       this._syncDom();
 
