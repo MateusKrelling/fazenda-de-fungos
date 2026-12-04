@@ -168,28 +168,52 @@ function queueHarvest(plotIndex) {
 function queueCraft(recipeId) {
   const recipe = RECIPES[recipeId];
   if (!recipe || !hasIngredients(state, recipe.ingredients)) return;
+  if (state.activeCraft) {
+    showToast('O caldeirão já está preparando uma receita! Aguarde terminar.');
+    return;
+  }
 
   consumeIngredients(state, recipe.ingredients);
-  showToast(`Gnomo vai preparar ${recipe.name}!`);
+  showToast(`Gnomo foi colocar ${recipe.name} no caldeirão!`);
 
   world.enqueueTask({
     type: 'craft',
     x: STATIONS.alchemy.x + 26,
     y: STATIONS.alchemy.y + 10,
-    duration: Math.max(1.5, recipe.craftSeconds * 0.35),
+    duration: 1.1,
     movingLabel: 'Indo à Alquimia',
-    workingLabel: `Fazendo ${recipe.emoji}`,
+    workingLabel: `Iniciando ${recipe.emoji}`,
     onComplete: () => {
-      addItem(state, recipe.id, 1);
-      state.stats.crafted += 1;
-      world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 14);
-      world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
+      const now = Date.now();
+      state.activeCraft = {
+        recipeId: recipe.id,
+        startedAt: now,
+        endsAt: now + recipe.craftSeconds * 1000
+      };
+      world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 10);
       saveState(state);
       refreshUI();
     }
   });
 
   refreshUI();
+}
+
+function updateCraft(now) {
+  if (!state.activeCraft) return;
+  if (now >= state.activeCraft.endsAt) {
+    const recipe = RECIPES[state.activeCraft.recipeId];
+    state.activeCraft = null;
+    if (recipe) {
+      addItem(state, recipe.id, 1);
+      state.stats.crafted += 1;
+      world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 16);
+      world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
+      showToast(`Preparo concluído: ${recipe.emoji} ${recipe.name}!`);
+    }
+    saveState(state);
+    refreshUI();
+  }
 }
 
 function useCraftedBuff(recipeId) {
@@ -464,6 +488,7 @@ function frame(ts) {
 setInterval(() => {
   const now = Date.now();
   updateDungeon(now);
+  updateCraft(now);
 
   // Auto-colheita opcional
   if (state.autoHarvest && !state.dungeon.active) {
@@ -475,7 +500,7 @@ setInterval(() => {
   }
 
   renderHud(state, world, now);
-  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon')) {
+  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft')) {
     renderPanel(state, actions, now);
   }
 }, 500);

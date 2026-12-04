@@ -45,6 +45,7 @@ export function createInitialState() {
     plots,
     orders: [],
     buffs: [], // { id, endsAt }
+    activeCraft: null, // { recipeId, startedAt, endsAt }
     dungeon: {
       active: false,
       floorId: null,

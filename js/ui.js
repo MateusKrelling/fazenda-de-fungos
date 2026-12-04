@@ -81,7 +81,7 @@ export function renderPanel(state, actions, now) {
     body.innerHTML = renderFarmTab(state, now);
     bindFarmEvents(body, actions);
   } else if (state.activeTab === 'craft') {
-    body.innerHTML = renderCraftTab(state);
+    body.innerHTML = renderCraftTab(state, now);
     bindCraftEvents(body, actions);
   } else if (state.activeTab === 'dungeon') {
     body.innerHTML = renderDungeonTab(state, now);
@@ -155,7 +155,7 @@ function bindFarmEvents(body, actions) {
   });
 }
 
-function renderCraftTab(state) {
+function renderCraftTab(state, now = Date.now()) {
   const filters = [
     { id: 'all', label: 'Todos' },
     { id: 'potion', label: '🧪 Poções' },
@@ -163,13 +163,30 @@ function renderCraftTab(state) {
     { id: 'pipe', label: '💨 Erva de Cachimbo' }
   ];
 
+  let activeCraftBlock = '';
+  if (state.activeCraft) {
+    const rec = RECIPES[state.activeCraft.recipeId];
+    const total = Math.max(1000, state.activeCraft.endsAt - state.activeCraft.startedAt);
+    const pct = Math.min(100, Math.round(((now - state.activeCraft.startedAt) / total) * 100));
+    const remSec = Math.max(0, (state.activeCraft.endsAt - now) / 1000);
+    activeCraftBlock = `
+      <div class="item-card">
+        <div class="item-card-top">
+          <div class="item-name">🔥 Preparando: ${rec?.emoji || '⚗️'} ${rec?.name || ''}</div>
+          <span class="tag tag-moss">${formatTime(remSec)}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }
+
   const recipes = Object.values(RECIPES).filter(
     (r) => state.craftFilter === 'all' || r.category === state.craftFilter
   );
 
   const cards = recipes
     .map((r) => {
-      const canCraft = hasIngredients(state, r.ingredients);
+      const canCraft = hasIngredients(state, r.ingredients) && !state.activeCraft;
       const owned = state.inventory[r.id] || 0;
       const ingHtml = Object.entries(r.ingredients)
         .map(([id, qty]) => {
@@ -198,7 +215,7 @@ function renderCraftTab(state) {
           </div>
           <div class="ingredients-row">${ingHtml}</div>
           <div class="card-actions">
-            <span class="muted-text">Valor base: ${r.sellPrice} 🪙 • ${r.craftSeconds}s</span>
+            <span class="muted-text">Valor base: ${r.sellPrice} 🪙 • ⏳ ${formatTime(r.craftSeconds)}</span>
             <div style="display:flex;gap:6px;">
               ${useBtn}
               <button class="btn btn-sm btn-primary" data-craft="${r.id}" ${canCraft ? '' : 'disabled'}>
@@ -215,6 +232,7 @@ function renderCraftTab(state) {
     <div class="section-header">
       <h2 class="section-title">Alquimia, Chás & Cachimbo</h2>
     </div>
+    ${activeCraftBlock}
     <div class="filter-row">
       ${filters
         .map(
