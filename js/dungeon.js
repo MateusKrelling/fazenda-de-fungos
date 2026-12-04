@@ -18,6 +18,7 @@ export class DungeonController {
 
     this.gnome = { x: 65, y: 120, facing: 1, walkPhase: 0 };
     this.exitPos = { x: 625, y: 120 };
+    this.chest = null; // { x, y, opened } a cada 3 andares
     this.enemies = [];
     this.targetEnemy = null;
     this.totalEnemiesInFloor = 0;
@@ -64,6 +65,7 @@ export class DungeonController {
     this.descentAnim = 0.9;
     this.enemies = [];
     this.targetEnemy = null;
+    this.chest = floor % 3 === 0 ? { x: 555, y: 122, opened: false } : null;
 
     const isBossFloor = floor % 5 === 0;
     const minionCount = isBossFloor ? 6 : 9 + Math.floor(Math.random() * 4); // 9 a 12 normais; 6 + chefe a cada 5
@@ -75,19 +77,19 @@ export class DungeonController {
       // Distribui os inimigos ao longo do andar da esquerda para a direita
       const col = i % 4;
       const row = Math.floor(i / 4);
-      const ex = 165 + col * 105 + (Math.random() - 0.5) * 34;
+      const ex = 165 + col * 100 + (Math.random() - 0.5) * 30;
       const ey = 62 + row * 56 + (Math.random() - 0.5) * 18;
       this.enemies.push({
         id: `en_${floor}_${i}`,
         name: tpl.name,
         emoji: tpl.emoji,
         isBoss: false,
-        x: Math.min(545, Math.max(145, ex)),
+        x: Math.min(515, Math.max(145, ex)),
         y: Math.min(192, Math.max(52, ey)),
         hp: Math.round(tpl.baseHp * scale * 1.44),
         hpMax: Math.round(tpl.baseHp * scale * 1.44),
         atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16) * 1.32),
-        xp: Math.round(tpl.xp * (1 + (floor - 1) * 0.2))
+        xp: Math.max(1, Math.round(tpl.xp * (1 + (floor - 1) * 0.2) * 0.75))
       });
     }
 
@@ -98,16 +100,18 @@ export class DungeonController {
         name: bossTpl.name,
         emoji: bossTpl.emoji,
         isBoss: true,
-        x: 565,
+        x: 525,
         y: 122,
         hp: Math.round(115 * scale * 1.32),
         hpMax: Math.round(115 * scale * 1.32),
         atk: Math.round(14 * (1 + (floor - 1) * 0.17) * 1.26),
-        xp: Math.round(85 * (1 + (floor - 1) * 0.22))
+        xp: Math.max(1, Math.round(85 * (1 + (floor - 1) * 0.22) * 0.75))
       });
       this.state.dungeon.log.push(`👑 Andar ${floor} (Chefe): 6 criaturas e ${bossTpl.name} aguardam!`);
     } else {
-      this.state.dungeon.log.push(`🕳️ Andar ${floor}: ${minionCount} criaturas das sombras avistadas.`);
+      this.state.dungeon.log.push(
+        `🕳️ Andar ${floor}: ${minionCount} criaturas das sombras${this.chest ? ' e um 🧰 Baú do Tesouro!' : '.'}`
+      );
     }
 
     this.totalEnemiesInFloor = this.enemies.length;
@@ -237,6 +241,24 @@ export class DungeonController {
       return;
     }
 
+    // Se o andar tem baú ainda fechado, caminha até o baú para abrir!
+    if (this.chest && !this.chest.opened) {
+      const cdx = this.chest.x - this.gnome.x;
+      const cdy = this.chest.y - this.gnome.y;
+      const cdist = Math.hypot(cdx, cdy);
+      if (cdist > 16) {
+        const moveSpeed = 145 * stats.spd;
+        this.gnome.x += (cdx / cdist) * moveSpeed * dt;
+        this.gnome.y += (cdy / cdist) * moveSpeed * dt;
+        this.gnome.facing = cdx >= 0 ? 1 : -1;
+        this.gnome.walkPhase += dt * 12;
+      } else {
+        this._openFloorChest();
+        this.syncViewerDom();
+      }
+      return;
+    }
+
     // Andar limpo -> caminha até a passagem/escada da direita para descer!
     const dx = this.exitPos.x - this.gnome.x;
     const dy = this.exitPos.y - this.gnome.y;
@@ -255,6 +277,27 @@ export class DungeonController {
       saveState(this.state);
       this.syncViewerDom();
     }
+  }
+
+  _openFloorChest() {
+    if (!this.chest || this.chest.opened) return;
+    this.chest.opened = true;
+    const d = this.state.dungeon;
+
+    const goldWon = 50 + Math.floor(Math.random() * 51); // 50 a 100 moedas
+    const seedQty = 2 + Math.floor(Math.random() * 4); // 2 a 5 fungos/sementes
+    const seedId = d.floor >= 9 ? 'sombra' : d.floor >= 6 ? 'dourado' : 'lunar';
+    const itemId = d.floor >= 9 ? 'po_espectro' : d.floor >= 6 ? 'cristal_raiz' : 'orvalho_sombrio';
+
+    d.lootGold += goldWon;
+    d.lootSeeds[seedId] = (d.lootSeeds[seedId] || 0) + seedQty;
+    d.lootItems[itemId] = (d.lootItems[itemId] || 0) + 1;
+
+    this.floats.push({ x: this.chest.x, y: this.chest.y - 24, text: `+${goldWon} 🪙`, color: '#ffe58f', life: 1.2 });
+    this.floats.push({ x: this.chest.x, y: this.chest.y - 42, text: `+${seedQty} 🌱`, color: '#7be097', life: 1.2 });
+    d.log.push(
+      `🧰 Baú do Andar ${d.floor}: +${goldWon} 🪙, +${seedQty} 🌱 ${MUSHROOMS[seedId].name} e +1 ${getItemMeta(itemId).emoji}!`
+    );
   }
 
   _combatTurn(stats, enemy) {
@@ -347,29 +390,9 @@ export class DungeonController {
     this.targetEnemy = null;
     this.state.stats.dungeonWins += 1;
 
-    const goldDrop = enemy.isBoss
-      ? 12 + d.floor * 2
-      : 1 + Math.floor(d.floor * 0.5) + Math.floor(Math.random() * 2);
-    d.lootGold += goldDrop;
     d.lootXp += enemy.xp;
-
     const leveled = grantGnomeXp(this.state, enemy.xp);
     let extra = '';
-
-    // Item das sombras (nerfado em lacaios, garantido no chefe)
-    if (enemy.isBoss || Math.random() < 0.14) {
-      const itemId = d.floor >= 7 ? 'po_espectro' : d.floor >= 4 ? 'cristal_raiz' : 'orvalho_sombrio';
-      d.lootItems[itemId] = (d.lootItems[itemId] || 0) + 1;
-      extra += ` +1 ${getItemMeta(itemId).emoji}`;
-    }
-
-    // Semente de fungo rara: até 20% nos lacaios, 100% garantida no chefe de andar
-    const seedChance = Math.min(0.2, 0.12 + d.floor * 0.01);
-    if (enemy.isBoss || Math.random() < seedChance) {
-      const seedId = d.floor >= 7 ? 'sombra' : d.floor >= 4 ? 'dourado' : 'lunar';
-      d.lootSeeds[seedId] = (d.lootSeeds[seedId] || 0) + 1;
-      extra += ` +1 🌱 ${MUSHROOMS[seedId].name}`;
-    }
 
     // Ovo de Pet: apenas chefes a partir do Andar 20 (100% na 1ª vez, 5% depois)
     if (enemy.isBoss && d.floor >= 20) {
@@ -384,16 +407,18 @@ export class DungeonController {
     }
 
     if (enemy.isBoss) {
-      d.log.push(`👑 Chefe derrotado: ${enemy.name}! (+${enemy.xp} XP, +${goldDrop} 🪙${extra})`);
-    } else if (extra) {
-      d.log.push(`Derrotou ${enemy.name} (+${enemy.xp} XP, +${goldDrop} 🪙${extra}).`);
+      d.log.push(`👑 Chefe derrotado: ${enemy.name}! (+${enemy.xp} XP${extra})`);
     }
     if (leveled > 0) {
       d.log.push(`⭐ Subiu para o Nível ${this.state.gnomeLevel}! (+${leveled} Ponto de Habilidade)`);
     }
 
     if (this.enemies.length === 0) {
-      d.log.push(`✅ Andar ${d.floor} limpo! Avançando para a escada do Andar ${d.floor + 1}...`);
+      d.log.push(
+        this.chest
+          ? `✅ Andar ${d.floor} limpo! Indo abrir o 🧰 Baú do Tesouro...`
+          : `✅ Andar ${d.floor} limpo! Avançando para o Andar ${d.floor + 1}...`
+      );
     }
   }
 
@@ -455,6 +480,22 @@ export class DungeonController {
     ctx.beginPath();
     ctx.roundRect(45, 42, w - 90, h - 84, 18);
     ctx.fill();
+
+    // Baú do tesouro a cada 3 andares
+    if (this.chest) {
+      ctx.save();
+      if (!this.chest.opened) {
+        ctx.fillStyle = 'rgba(224, 179, 84, 0.25)';
+        ctx.beginPath();
+        ctx.arc(this.chest.x, this.chest.y, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = this.chest.opened ? 0.45 : 1;
+      ctx.font = '24px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🧰', this.chest.x, this.chest.y + 8);
+      ctx.restore();
+    }
 
     // Passagem / escada para o próximo andar à direita
     ctx.save();
