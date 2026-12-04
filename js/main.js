@@ -22,19 +22,43 @@ let state = loadState();
 const plotRects = getPlotRects();
 const canvas = document.getElementById('world-canvas');
 
+const MENU_TITLES = {
+  farm: '🌱 Canteiros da Clareira',
+  craft: '⚗️ Alquimia, Chás & Cachimbo',
+  dungeon: '🕳️ Masmorra do Poço',
+  orders: '📜 Pedidos das Criaturas',
+  market: '🛒 Mercado Externo & Sementes'
+};
+
+let openMenu = null;
+
 const world = new ForestWorld(canvas, state, {
   onPlotClick: (index) => handlePlotClick(index),
-  onSwitchTab: (tab) => switchTab(tab)
+  onOpenMenu: (menu) => setOpenMenu(menu)
 });
 
-function switchTab(tab) {
-  state.activeTab = tab;
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    const isActive = btn.dataset.tab === tab;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', String(isActive));
+function setOpenMenu(menu) {
+  openMenu = menu;
+  const drawer = document.getElementById('menu-drawer');
+  const titleEl = document.getElementById('drawer-title');
+
+  document.querySelectorAll('.dock-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.menu === openMenu);
   });
+
+  if (!openMenu) {
+    drawer.classList.add('hidden');
+    return;
+  }
+
+  state.activeTab = openMenu;
+  titleEl.textContent = MENU_TITLES[openMenu] || 'Menu';
+  drawer.classList.remove('hidden');
   refreshUI();
+}
+
+function toggleMenu(menu) {
+  setOpenMenu(openMenu === menu ? null : menu);
 }
 
 function handlePlotClick(index) {
@@ -381,12 +405,25 @@ function refreshUI() {
     refreshUI();
   });
   renderHud(state, world, now);
-  renderPanel(state, actions, now);
+  if (openMenu) {
+    renderPanel(state, actions, now);
+  }
 }
 
-// Eventos das abas e modal
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+// Eventos do dock de menus com toggle e controles de câmera
+document.querySelectorAll('.dock-btn').forEach((btn) => {
+  btn.addEventListener('click', () => toggleMenu(btn.dataset.menu));
+});
+document.getElementById('btn-close-drawer').addEventListener('click', () => setOpenMenu(null));
+document.getElementById('btn-focus-gnome').addEventListener('click', () => world.focusOnGnome());
+document.getElementById('btn-zoom-in').addEventListener('click', () => world.adjustZoom(0.15));
+document.getElementById('btn-zoom-out').addEventListener('click', () => world.adjustZoom(-0.15));
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    setOpenMenu(null);
+    settingsModal.classList.add('hidden');
+  }
 });
 
 const settingsModal = document.getElementById('settings-modal');
@@ -438,7 +475,7 @@ setInterval(() => {
   }
 
   renderHud(state, world, now);
-  if (state.activeTab === 'farm' || state.activeTab === 'dungeon') {
+  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon')) {
     renderPanel(state, actions, now);
   }
 }, 500);

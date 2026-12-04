@@ -7,96 +7,103 @@
   <meta name="description" content="Administre uma fazenda mágica de cogumelos em uma floresta secreta. Cultive fungos em tempo real, prepare poções, chás e ervas de fumo, explore a masmorra do poço e atenda pedidos de criaturas." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Barra Superior -->
-    <header class="top-bar">
-      <div class="brand">
+  <div class="game-viewport">
+    <!-- Canvas em tela cheia com o mapa da Aldeia dos Gnomos -->
+    <canvas id="world-canvas"></canvas>
+
+    <!-- HUD Superior Flutuante -->
+    <header class="hud-top">
+      <div class="hud-brand">
         <span class="brand-emblem" aria-hidden="true">🍄</span>
         <div>
           <h1 class="brand-title">Bosque dos Esporos</h1>
-          <p class="brand-subtitle">Aldeia dos Gnomos • Floresta Secreta</p>
+          <p class="brand-subtitle">Aldeia dos Gnomos • Arraste o mapa para explorar</p>
         </div>
       </div>
 
       <div class="hud-stats">
-        <div class="stat-pill" id="stat-gold" title="Ouro acumulado">
-          <span class="stat-icon">🪙</span>
-          <span class="stat-value" id="gold-value">60</span>
+        <div class="stat-pill gold-pill" id="stat-gold" title="Ouro acumulado">
+          <span>🪙</span>
+          <strong id="gold-value">65</strong>
           <span class="stat-label">Ouro</span>
         </div>
-        <div class="stat-pill" id="stat-gnome-status" title="Atividade atual do gnomo">
-          <span class="stat-icon">🧙‍♂️</span>
-          <span class="stat-value" id="gnome-action-text">Passeando</span>
+        <div class="stat-pill" id="stat-gnome-status" title="Atividade atual do seu gnomo">
+          <span>🧙‍♂️</span>
+          <strong id="gnome-action-text">Passeando</strong>
         </div>
         <div class="stat-pill" id="stat-queue" title="Tarefas na fila do gnomo">
-          <span class="stat-icon">📋</span>
-          <span class="stat-value" id="queue-count">0</span>
+          <span>📋</span>
+          <strong id="queue-count">0</strong>
           <span class="stat-label">Fila</span>
         </div>
-        <button class="icon-btn" id="btn-save-reset" title="Opções de salvamento">⚙️</button>
+      </div>
+
+      <div class="hud-controls">
+        <button class="hud-icon-btn" id="btn-focus-gnome" title="Centralizar câmera no seu gnomo">🎯</button>
+        <button class="hud-icon-btn" id="btn-zoom-in" title="Aproximar câmera">➕</button>
+        <button class="hud-icon-btn" id="btn-zoom-out" title="Afastar câmera">➖</button>
+        <button class="hud-icon-btn" id="btn-save-reset" title="Configurações">⚙️</button>
       </div>
     </header>
 
-    <!-- Barra de Buffs Ativos -->
+    <!-- Barra Flutuante de Buffs Ativos -->
     <div class="buffs-bar" id="buffs-bar" aria-live="polite"></div>
 
-    <!-- Área Principal: Palco da Floresta + Painel de Administração -->
-    <main class="main-layout">
-      <!-- Palco Visual (Canvas da Floresta Secreta) -->
-      <section class="world-stage" aria-label="Cenário da fazenda de fungos">
-        <div class="canvas-wrapper">
-          <canvas id="world-canvas" width="960" height="460"></canvas>
-          <div class="stage-overlay-top">
-            <div class="seed-selector-bar" id="quick-seed-bar">
-              <span class="seed-bar-label">Semente ativa:</span>
-              <div class="seed-chips" id="quick-seed-chips"></div>
-            </div>
-            <div class="stage-hint" id="stage-hint">
-              Clique em um canteiro vazio para plantar ou maduro para colher — o gnomo irá até lá!
-            </div>
-          </div>
-          <!-- Notificações flutuantes -->
-          <div class="toast-container" id="toast-container" aria-live="polite"></div>
-        </div>
-      </section>
+    <!-- Drawer / Menu Flutuante com Toggle (abre ao clicar nos botões do dock) -->
+    <aside class="menu-drawer hidden" id="menu-drawer" aria-label="Menu de gerenciamento">
+      <div class="drawer-header">
+        <h2 class="drawer-title" id="drawer-title">Menu</h2>
+        <button class="drawer-close-btn" id="btn-close-drawer" aria-label="Fechar menu">✕</button>
+      </div>
+      <div class="drawer-body" id="panel-body"></div>
+    </aside>
 
-      <!-- Painel de Gerenciamento -->
-      <aside class="management-panel" aria-label="Painel de administração">
-        <nav class="panel-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="farm" role="tab" aria-selected="true" id="tab-farm">
-            🌱 Canteiros
-          </button>
-          <button class="tab-btn" data-tab="craft" role="tab" aria-selected="false" id="tab-craft">
-            ⚗️ Alquimia
-          </button>
-          <button class="tab-btn" data-tab="dungeon" role="tab" aria-selected="false" id="tab-dungeon">
-            🕳️ Poço
-          </button>
-          <button class="tab-btn" data-tab="orders" role="tab" aria-selected="false" id="tab-orders">
-            📜 Pedidos <span class="badge" id="orders-badge">0</span>
-          </button>
-          <button class="tab-btn" data-tab="market" role="tab" aria-selected="false" id="tab-market">
-            🛒 Mercado
-          </button>
-        </nav>
+    <!-- Notificações flutuantes -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-        <div class="panel-body" id="panel-body">
-          <!-- Conteúdo dinâmico renderizado por js/ui.js -->
-        </div>
-      </aside>
-    </main>
+    <!-- Dock Inferior Flutuante: Semente ativa + Menus com Toggle -->
+    <footer class="hud-bottom">
+      <div class="seed-dock" id="quick-seed-bar">
+        <span class="seed-bar-label">Semente:</span>
+        <div class="seed-chips" id="quick-seed-chips"></div>
+      </div>
+
+      <nav class="menu-dock" aria-label="Menus do jogo">
+        <button class="dock-btn" data-menu="farm" id="tab-farm">
+          <span class="dock-icon">🌱</span>
+          <span class="dock-label">Canteiros</span>
+        </button>
+        <button class="dock-btn" data-menu="craft" id="tab-craft">
+          <span class="dock-icon">⚗️</span>
+          <span class="dock-label">Alquimia</span>
+        </button>
+        <button class="dock-btn" data-menu="dungeon" id="tab-dungeon">
+          <span class="dock-icon">🕳️</span>
+          <span class="dock-label">Poço</span>
+        </button>
+        <button class="dock-btn" data-menu="orders" id="tab-orders">
+          <span class="dock-icon">📜</span>
+          <span class="dock-label">Pedidos</span>
+          <span class="badge" id="orders-badge">0</span>
+        </button>
+        <button class="dock-btn" data-menu="market" id="tab-market">
+          <span class="dock-icon">🛒</span>
+          <span class="dock-label">Mercado</span>
+        </button>
+      </nav>
+    </footer>
   </div>
 
-  <!-- Modal simples de configurações -->
+  <!-- Modal de Configurações -->
   <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="settings-title">Configurações da Aldeia</h2>
-        <button class="close-btn" id="btn-close-settings" aria-label="Fechar">✕</button>
+        <button class="drawer-close-btn" id="btn-close-settings" aria-label="Fechar">✕</button>
       </div>
       <div class="modal-content">
         <p class="muted-text">O jogo salva automaticamente no seu navegador e os cogumelos continuam crescendo em tempo real mesmo com a aba fechada.</p>
@@ -108,6 +115,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>
