@@ -1,20 +1,20 @@
 import { MUSHROOMS } from './data.js';
 import { getPlotProgress, isPlotReady, getActiveBuffMultipliers } from './state.js';
 
-export const WORLD_W = 2200;
-export const WORLD_H = 1400;
+export const WORLD_W = 2600;
+export const WORLD_H = 1650;
 
 export const STATIONS = {
-  home: { x: 430, y: 580 },
-  alchemy: { x: 440, y: 780 },
-  market: { x: 1030, y: 560 },
-  well: { x: 1050, y: 790 }
+  home: { x: 340, y: 690 },
+  alchemy: { x: 390, y: 1030 },
+  well: { x: 1320, y: 820 }, // Poço no centro da vila!
+  market: { x: 2240, y: 820 } // Mercado na fronteira da aldeia!
 };
 
 export function getPlotRects() {
   const rects = [];
-  const startX = 565;
-  const startY = 565;
+  const startX = 560;
+  const startY = 700;
   const w = 104;
   const h = 68;
   const gapX = 18;
@@ -31,42 +31,42 @@ export function getPlotRects() {
 }
 
 const NPC_HOUSES = [
-  { x: 1450, y: 380, cap: '#c98e3a', name: 'Casa do Vovô Bramble' },
-  { x: 1760, y: 610, cap: '#4f9c8c', name: 'Cabana da Tia Lumi' },
-  { x: 1480, y: 980, cap: '#689954', name: 'Toca do Mestre Pipoca' },
-  { x: 760, y: 260, cap: '#b86843', name: 'Estufa dos Anciões' },
-  { x: 380, y: 1050, cap: '#5a7896', name: 'Abrigo do Orvalho' }
+  { x: 1120, y: 310, cap: '#c98e3a', name: 'Casa do Vovô Bramble' },
+  { x: 1820, y: 370, cap: '#4f9c8c', name: 'Cabana da Tia Lumi' },
+  { x: 1780, y: 1270, cap: '#689954', name: 'Toca do Mestre Pipoca' },
+  { x: 650, y: 290, cap: '#b86843', name: 'Estufa dos Anciões' },
+  { x: 960, y: 1320, cap: '#5a7896', name: 'Abrigo do Orvalho' }
 ];
 
 const NPC_FARMS = [
   {
     name: 'Horta do Vovô Bramble',
-    x: 1540,
-    y: 450,
+    x: 1260,
+    y: 350,
     cols: 3,
     rows: 2,
     species: ['musgo', 'brilho', 'rubro']
   },
   {
     name: 'Jardim Lunar da Tia Lumi',
-    x: 1620,
-    y: 720,
+    x: 1860,
+    y: 490,
     cols: 3,
     rows: 2,
     species: ['lunar', 'musgo', 'dourado']
   },
   {
     name: 'Canteiro do Mestre Pipoca',
-    x: 1200,
-    y: 1010,
+    x: 1420,
+    y: 1220,
     cols: 4,
     rows: 2,
     species: ['dourado', 'rubro', 'brilho']
   },
   {
     name: 'Plantação dos Anciões',
-    x: 900,
-    y: 250,
+    x: 780,
+    y: 260,
     cols: 3,
     rows: 2,
     species: ['sombra', 'lunar', 'musgo']
@@ -85,20 +85,20 @@ export class ForestWorld {
 
     // Câmera panorâmica
     this.cam = {
-      x: 780,
-      y: 680,
-      zoom: 1,
-      minZoom: 0.55,
+      x: 840,
+      y: 820,
+      zoom: 0.92,
+      minZoom: 0.5,
       maxZoom: 1.45
     };
     this.drag = { active: false, moved: false, startX: 0, startY: 0, camStartX: 0, camStartY: 0 };
 
     // Gnomo do jogador
     this.gnome = {
-      x: 520,
-      y: 670,
-      targetX: 520,
-      targetY: 670,
+      x: 500,
+      y: 820,
+      targetX: 500,
+      targetY: 820,
       facing: 1,
       walkPhase: 0,
       state: 'idle',
@@ -110,10 +110,10 @@ export class ForestWorld {
 
     // NPCs autônomos da aldeia
     this.npcs = [
-      { name: 'Vovô Bramble', hat: '#c98e3a', tunic: '#4d6b3c', x: 1580, y: 490, tx: 1620, ty: 520, facing: 1, phase: 0, wait: 1.2, zone: { x: 1580, y: 490, r: 160 } },
-      { name: 'Tia Lumi', hat: '#4f9c8c', tunic: '#3b666b', x: 1680, y: 740, tx: 1650, ty: 780, facing: -1, phase: 1, wait: 2.0, zone: { x: 1680, y: 740, r: 150 } },
-      { name: 'Mestre Pipoca', hat: '#689954', tunic: '#6b5336', x: 1320, y: 1020, tx: 1280, ty: 1040, facing: 1, phase: 2, wait: 1.5, zone: { x: 1320, y: 1020, r: 170 } },
-      { name: 'Guardião da Praça', hat: '#5a7896', tunic: '#3d5442', x: 1310, y: 690, tx: 1360, ty: 720, facing: 1, phase: 0.5, wait: 2.2, zone: { x: 1320, y: 700, r: 130 } }
+      { name: 'Vovô Bramble', hat: '#c98e3a', tunic: '#4d6b3c', x: 1320, y: 420, tx: 1360, ty: 440, facing: 1, phase: 0, wait: 1.2, zone: { x: 1320, y: 420, r: 160 } },
+      { name: 'Tia Lumi', hat: '#4f9c8c', tunic: '#3b666b', x: 1920, y: 540, tx: 1900, ty: 580, facing: -1, phase: 1, wait: 2.0, zone: { x: 1920, y: 540, r: 150 } },
+      { name: 'Mestre Pipoca', hat: '#689954', tunic: '#6b5336', x: 1520, y: 1260, tx: 1480, ty: 1280, facing: 1, phase: 2, wait: 1.5, zone: { x: 1520, y: 1260, r: 170 } },
+      { name: 'Guardião da Praça', hat: '#5a7896', tunic: '#3d5442', x: 1240, y: 860, tx: 1390, ty: 790, facing: 1, phase: 0.5, wait: 2.2, zone: { x: 1320, y: 820, r: 150 } }
     ];
 
     // Decoração fixa da floresta (árvores ao redor da clareira)
@@ -505,13 +505,13 @@ export class ForestWorld {
 
     // Grande clareira da Aldeia dos Gnomos
     ctx.beginPath();
-    ctx.ellipse(1120, 690, 920, 520, 0, 0, Math.PI * 2);
+    ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#1d3422';
     ctx.fill();
 
     // Clareira destacada da Fazenda do Jogador
     ctx.beginPath();
-    ctx.ellipse(750, 690, 390, 240, 0, 0, Math.PI * 2);
+    ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#233d28';
     ctx.fill();
     ctx.strokeStyle = 'rgba(224, 179, 84, 0.22)';
@@ -520,45 +520,55 @@ export class ForestWorld {
 
     // Estradas de terra conectando toda a aldeia
     ctx.strokeStyle = 'rgba(104, 82, 56, 0.5)';
-    ctx.lineWidth = 30;
+    ctx.lineWidth = 32;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    // Da sua fazenda para a praça central
+    // Da fazenda do jogador até a Praça Central (Poço) e até o Mercado na fronteira
     ctx.moveTo(STATIONS.home.x, STATIONS.home.y + 20);
-    ctx.lineTo(750, 690);
-    ctx.lineTo(1320, 690);
-    // Para alquimia, mercado e poço
+    ctx.lineTo(730, 820);
+    ctx.lineTo(STATIONS.well.x, STATIONS.well.y);
+    ctx.lineTo(STATIONS.market.x, STATIONS.market.y);
+    // Para alquimia
     ctx.moveTo(STATIONS.alchemy.x, STATIONS.alchemy.y);
-    ctx.lineTo(620, 740);
-    ctx.moveTo(STATIONS.market.x, STATIONS.market.y);
-    ctx.lineTo(900, 660);
+    ctx.lineTo(620, 880);
+    // Da Praça Central para as casas e plantações dos NPCs
     ctx.moveTo(STATIONS.well.x, STATIONS.well.y);
-    ctx.lineTo(910, 750);
-    // Da praça central para as fazendas dos NPCs
-    ctx.moveTo(1320, 690);
-    ctx.lineTo(1540, 480);
-    ctx.moveTo(1320, 690);
-    ctx.lineTo(1660, 720);
-    ctx.moveTo(1320, 690);
-    ctx.lineTo(1340, 990);
-    ctx.moveTo(1320, 690);
-    ctx.lineTo(980, 320);
+    ctx.lineTo(1320, 440);
+    ctx.moveTo(STATIONS.well.x, STATIONS.well.y);
+    ctx.lineTo(1880, 560);
+    ctx.moveTo(STATIONS.well.x, STATIONS.well.y);
+    ctx.lineTo(1540, 1240);
+    ctx.moveTo(STATIONS.well.x, STATIONS.well.y);
+    ctx.lineTo(880, 360);
+    ctx.moveTo(STATIONS.well.x, STATIONS.well.y);
+    ctx.lineTo(990, 1280);
     ctx.stroke();
+
+    // Arco / Portão de madeira na Fronteira da Aldeia (junto ao Mercado)
+    ctx.save();
+    ctx.fillStyle = '#5c3d24';
+    ctx.fillRect(STATIONS.market.x + 88, STATIONS.market.y - 90, 14, 180);
+    ctx.fillRect(STATIONS.market.x + 150, STATIONS.market.y - 90, 14, 180);
+    ctx.fillStyle = '#754f30';
+    ctx.beginPath();
+    ctx.roundRect(STATIONS.market.x + 76, STATIONS.market.y - 105, 100, 22, 6);
+    ctx.fill();
+    this._drawStationLabel(ctx, STATIONS.market.x + 126, STATIONS.market.y - 116, 'Fronteira da Aldeia');
+    ctx.restore();
   }
 
   _drawRiverAndBridges(ctx, now) {
-    // Riacho mágico atravessando o leste da aldeia
+    // Riacho mágico atravessando o leste da aldeia (entre a Praça e o Mercado)
     ctx.save();
     ctx.strokeStyle = '#265c66';
-    ctx.lineWidth = 44;
+    ctx.lineWidth = 46;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(1180, 0);
-    ctx.bezierCurveTo(1140, 360, 1210, 560, 1180, 780);
-    ctx.bezierCurveTo(1150, 1020, 1240, 1220, 1180, WORLD_H);
+    ctx.moveTo(1700, 0);
+    ctx.bezierCurveTo(1640, 420, 1740, 680, 1690, 940);
+    ctx.bezierCurveTo(1650, 1220, 1760, 1440, 1700, WORLD_H);
     ctx.stroke();
 
-    // Brilho da água
     ctx.strokeStyle = 'rgba(130, 226, 232, 0.28)';
     ctx.lineWidth = 10;
     ctx.setLineDash([18, 22]);
@@ -566,11 +576,11 @@ export class ForestWorld {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 2 Pontes de madeira
-    for (const by of [690, 360]) {
+    // 2 Pontes de madeira sobre o riacho
+    for (const by of [820, 520]) {
       ctx.fillStyle = '#6e4c2e';
       ctx.beginPath();
-      ctx.roundRect(1144, by - 26, 72, 52, 6);
+      ctx.roundRect(1658, by - 26, 76, 52, 6);
       ctx.fill();
       ctx.strokeStyle = '#47301c';
       ctx.lineWidth = 3;
@@ -580,34 +590,57 @@ export class ForestWorld {
   }
 
   _drawVillagePlaza(ctx, now) {
-    const px = 1320;
-    const py = 690;
+    const px = STATIONS.well.x;
+    const py = STATIONS.well.y;
 
-    // Piso de pedrinhas da praça
-    ctx.fillStyle = 'rgba(128, 122, 104, 0.32)';
+    // Piso circular ornamentado da Praça Central (dois anéis de pedra)
+    ctx.fillStyle = 'rgba(116, 114, 102, 0.34)';
     ctx.beginPath();
-    ctx.arc(px, py, 74, 0, Math.PI * 2);
+    ctx.arc(px, py, 148, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 179, 84, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(146, 140, 122, 0.28)';
+    ctx.beginPath();
+    ctx.arc(px, py, 94, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fogueira acolhedora no centro
-    const glow = 0.25 + Math.sin(now / 180) * 0.08;
-    ctx.fillStyle = `rgba(245, 165, 72, ${glow})`;
+    // 4 Bancos de tronco ao redor da praça
+    ctx.fillStyle = '#6c492c';
     ctx.beginPath();
-    ctx.arc(px, py, 44, 0, Math.PI * 2);
+    ctx.roundRect(px - 28, py - 122, 56, 12, 4);
+    ctx.roundRect(px - 28, py + 110, 56, 12, 4);
+    ctx.roundRect(px - 126, py - 26, 12, 52, 4);
+    ctx.roundRect(px + 114, py - 26, 12, 52, 4);
     ctx.fill();
 
-    ctx.fillStyle = '#5c4028';
-    ctx.fillRect(px - 12, py - 4, 24, 8);
-    ctx.fillStyle = '#eb7c36';
-    ctx.beginPath();
-    ctx.arc(px, py - 6, 10 + Math.sin(now / 120) * 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffe082';
-    ctx.beginPath();
-    ctx.arc(px, py - 6, 5, 0, Math.PI * 2);
-    ctx.fill();
+    // 4 Lanternas mágicas brilhando nos cantos da praça + flores
+    const corners = [
+      [-92, -92],
+      [92, -92],
+      [-92, 92],
+      [92, 92]
+    ];
+    for (const [dx, dy] of corners) {
+      const lx = px + dx;
+      const ly = py + dy;
+      const pulse = 0.24 + Math.sin(now / 320 + dx) * 0.08;
+      ctx.fillStyle = `rgba(245, 200, 105, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+      ctx.fill();
 
-    this._drawStationLabel(ctx, px, py + 58, 'Praça da Aldeia');
+      ctx.fillStyle = '#4f3722';
+      ctx.fillRect(lx - 3, ly - 10, 6, 18);
+      ctx.fillStyle = '#ffe082';
+      ctx.beginPath();
+      ctx.arc(lx, ly - 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this._drawStationLabel(ctx, px, py + 162, 'Praça Central da Aldeia');
   }
 
   _drawNpcFarms(ctx, now) {
@@ -799,7 +832,7 @@ export class ForestWorld {
   }
 
   _drawPlayerPlots(ctx, now) {
-    this._drawStationLabel(ctx, 740, 542, 'Sua Fazenda de Fungos');
+    this._drawStationLabel(ctx, 735, 678, 'Sua Fazenda de Fungos');
 
     for (const rect of this.plotRects) {
       const plot = this.state.plots[rect.index];
