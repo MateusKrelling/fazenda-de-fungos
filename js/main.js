@@ -20,6 +20,7 @@ import {
 } from './state.js';
 import { ForestWorld, STATIONS, getPlotRects } from './world.js';
 import { DungeonController } from './dungeon.js';
+import { MortarController } from './mortar.js';
 import { renderHud, renderQuickSeeds, renderPanel, showToast } from './ui.js';
 
 let state = loadState();
@@ -33,7 +34,7 @@ const MENU_TITLES = {
   craft: '⚗️ Alquimia, Chás & Cachimbo',
   dungeon: '🕳️ Masmorra do Poço',
   orders: '📜 Pedidos das Criaturas',
-  market: '🛒 Mercado Externo & Sementes'
+  market: '🛒 Mercado Externo & Fungos'
 };
 
 let openMenu = null;
@@ -46,6 +47,10 @@ const world = new ForestWorld(canvas, state, {
 const dungeonCtrl = new DungeonController(state, {
   onNotify: (msg) => showToast(msg),
   onRefresh: () => refreshUI()
+});
+
+const mortarCtrl = new MortarController((recipeId) => {
+  commitCraftAfterMortar(recipeId);
 });
 
 function setOpenMenu(menu) {
@@ -111,12 +116,12 @@ function queuePlant(plotIndex, seedId) {
   const m = MUSHROOMS[seedId];
   if (!plot || !plot.unlocked || plot.mushroomId || plot.pendingAction || !m) return;
 
-  if ((state.seeds[seedId] || 0) <= 0) {
-    showToast(`Sem sementes de ${m.name}. Compre no Mercado ou explore o Poço!`);
+  if ((state.inventory[seedId] || 0) <= 0) {
+    showToast(`Sem ${m.name} no estoque. Compre no Mercado ou abra baús no Poço!`);
     return;
   }
 
-  state.seeds[seedId] -= 1;
+  state.inventory[seedId] -= 1;
   plot.pendingAction = 'plant';
   const rect = plotRects[plotIndex];
 
@@ -160,7 +165,7 @@ function queueHarvest(plotIndex) {
     movingLabel: `Indo colher ${m.emoji}`,
     workingLabel: `Colhendo ${m.emoji}`,
     onComplete: () => {
-      const qty = m.yieldMin + Math.floor(Math.random() * (m.yieldMax - m.yieldMin + 1));
+      const qty = 2; // Cada fungo plantado gera exatamente 2 fungos ao colher
       addItem(state, m.id, qty);
       state.stats.harvested += qty;
       plot.mushroomId = null;
@@ -193,13 +198,19 @@ function promoteCraftQueue(now = Date.now()) {
 function queueCraft(recipeId) {
   const recipe = RECIPES[recipeId];
   if (!recipe || !hasIngredients(state, recipe.ingredients)) return;
+  mortarCtrl.open(recipeId);
+}
+
+function commitCraftAfterMortar(recipeId) {
+  const recipe = RECIPES[recipeId];
+  if (!recipe || !hasIngredients(state, recipe.ingredients)) return;
 
   consumeIngredients(state, recipe.ingredients);
   const willQueue = state.activeCrafts.length >= state.craftSlots;
   showToast(
     willQueue
-      ? `${recipe.name} adicionado à fila da alquimia!`
-      : `Gnomo foi colocar ${recipe.name} no caldeirão!`
+      ? `🥣 Ingredientes macerados! ${recipe.name} entrou na fila da alquimia.`
+      : `🥣 Ingredientes macerados! Gnomo foi colocar ${recipe.name} no caldeirão!`
   );
 
   world.enqueueTask({
@@ -208,7 +219,7 @@ function queueCraft(recipeId) {
     y: STATIONS.alchemy.y + 10,
     duration: 0.9,
     movingLabel: 'Indo à Alquimia',
-    workingLabel: `Organizando ${recipe.emoji}`,
+    workingLabel: `Preparando ${recipe.emoji}`,
     onComplete: () => {
       const now = Date.now();
       state.craftQueue.push(recipe.id);
@@ -611,6 +622,8 @@ function frame(ts) {
   world.render(now);
   dungeonCtrl.update(dt, now);
   dungeonCtrl.render(now);
+  mortarCtrl.update(dt);
+  mortarCtrl.render();
   requestAnimationFrame(frame);
 }
 

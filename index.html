@@ -68,7 +68,7 @@
     <!-- Dock Inferior Flutuante: Semente ativa + Menus com Toggle -->
     <footer class="hud-bottom">
       <div class="seed-dock" id="quick-seed-bar">
-        <span class="seed-bar-label">Semente:</span>
+        <span class="seed-bar-label">Fungo (planta 1 → colhe 2):</span>
         <div class="seed-chips" id="quick-seed-chips"></div>
       </div>
 
@@ -141,6 +141,25 @@
       </div>
 
       <div class="dungeon-log" id="dv-log"></div>
+    </div>
+  </div>
+
+  <!-- Modal Interativo do Pilão (Macerar Ingredientes para Alquimia) -->
+  <div class="modal-backdrop hidden" id="mortar-modal" role="dialog" aria-modal="true" aria-labelledby="mortar-title">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="mortar-title">🥣 Macerar no Pilão</h2>
+          <p class="muted-text" id="mortar-recipe-name">Preparando ingredientes...</p>
+        </div>
+        <button class="drawer-close-btn" id="btn-close-mortar" aria-label="Cancelar">✕</button>
+      </div>
+      <canvas id="mortar-canvas" width="390" height="200" style="width:100%;border-radius:12px;border:1px solid var(--border-subtle);background:#121b15;cursor:pointer;"></canvas>
+      <div class="progress-track"><div class="progress-fill gold" id="mortar-progress-bar" style="width:0%"></div></div>
+      <div class="card-actions">
+        <span class="muted-text" id="mortar-pct-text">0% macerado</span>
+        <button class="btn btn-primary" id="btn-grind-mortar">🥣 Macerar (Clique ou Segure)</button>
+      </div>
     </div>
   </div>
 

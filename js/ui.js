@@ -77,11 +77,11 @@ export function renderQuickSeeds(state, onSelectSeed) {
   container.innerHTML = '';
 
   Object.values(MUSHROOMS).forEach((m) => {
-    const qty = state.seeds[m.id] || 0;
+    const qty = state.inventory[m.id] || 0;
     const btn = document.createElement('button');
     btn.className = `seed-chip ${state.selectedSeed === m.id ? 'active' : ''} ${qty === 0 ? 'empty' : ''}`;
     btn.innerHTML = `${m.emoji} ${m.name} <strong>(${qty})</strong>`;
-    btn.title = `${m.desc} • Cresce em ${formatTime(m.growSeconds)}`;
+    btn.title = `${m.desc} • Cresce em ${formatTime(m.growSeconds)} (planta 1 → colhe 2)`;
     btn.addEventListener('click', () => onSelectSeed(m.id));
     container.appendChild(btn);
   });
@@ -263,7 +263,7 @@ function renderCraftTab(state, now = Date.now()) {
             <div style="display:flex;gap:6px;">
               ${useBtn}
               <button class="btn btn-sm btn-primary" data-craft="${r.id}" ${canCraft ? '' : 'disabled'}>
-                ${state.activeCrafts.length >= state.craftSlots ? '📋 Enfileirar' : '⚗️ Preparar'}
+                ${state.activeCrafts.length >= state.craftSlots ? '🥣 Macerar (Fila)' : '🥣 Macerar & Preparar'}
               </button>
             </div>
           </div>
@@ -640,15 +640,15 @@ function renderMarketTab(state) {
   const shopSeeds = Object.values(MUSHROOMS)
     .filter((m) => m.shopAvailable)
     .map((m) => {
-      const owned = state.seeds[m.id] || 0;
+      const owned = state.inventory[m.id] || 0;
       return `
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
               <span class="item-emoji">${m.emoji}</span>
               <div>
-                <div class="item-name">Semente de ${m.name}</div>
-                <div class="item-sub">Cresce em ${formatTime(m.growSeconds)} • Você tem: ${owned}</div>
+                <div class="item-name">${m.name}</div>
+                <div class="item-sub">Cresce em ${formatTime(m.growSeconds)} (colhe 2) • Estoque: ${owned}</div>
               </div>
             </div>
             <button class="btn btn-sm btn-gold" data-buy-seed="${m.id}" ${state.gold < m.seedPrice ? 'disabled' : ''}>

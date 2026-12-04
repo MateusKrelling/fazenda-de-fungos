@@ -55,8 +55,8 @@ export function createInitialState() {
       sombra: 0
     },
     inventory: {
-      brilho: 2,
-      musgo: 1,
+      brilho: 6,
+      musgo: 3,
       pocao_brilho: 1
     },
     plots,
@@ -110,7 +110,6 @@ export function loadState() {
       ...parsed,
       gnomeStats: { ...base.gnomeStats, ...(parsed.gnomeStats || {}) },
       gnomeSkills: { ...base.gnomeSkills, ...(parsed.gnomeSkills || {}) },
-      seeds: { ...base.seeds, ...(parsed.seeds || {}) },
       inventory: { ...(parsed.inventory || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       dungeon: { ...base.dungeon, ...(parsed.dungeon || {}), active: false, enemy: null },
@@ -121,6 +120,13 @@ export function loadState() {
       incubatingEggs: Array.isArray(parsed.incubatingEggs) ? parsed.incubatingEggs : [],
       pets: Array.isArray(parsed.pets) ? parsed.pets : []
     };
+    // Migração: unifica seeds antigos no inventory
+    if (parsed.seeds && typeof parsed.seeds === 'object') {
+      for (const [id, qty] of Object.entries(parsed.seeds)) {
+        if (qty > 0) merged.inventory[id] = (merged.inventory[id] || 0) + qty;
+      }
+      delete merged.seeds;
+    }
     // Migração de save antigo com activeCraft único
     if (parsed.activeCraft && merged.activeCrafts.length === 0) {
       merged.activeCrafts.push({ id: `cr_${Date.now()}`, ...parsed.activeCraft });
@@ -255,7 +261,7 @@ export function addItem(state, itemId, qty = 1) {
 }
 
 export function addSeed(state, seedId, qty = 1) {
-  state.seeds[seedId] = (state.seeds[seedId] || 0) + qty;
+  addItem(state, seedId, qty);
 }
 
 export function getGnomeUpgradeCost(state) {
