@@ -498,7 +498,7 @@ export class ForestWorld {
     ctx.restore();
   }
 
-  _drawTerrainAndPaths(ctx, now) {
+  _drawTerrainAndPaths(ctx) {
     // Grama da floresta
     ctx.fillStyle = '#15271a';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);

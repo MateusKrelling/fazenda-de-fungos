@@ -1,0 +1,13 @@
+{
+  "name": "bosque-dos-esporos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "^9.18.0"
+  }
+}
