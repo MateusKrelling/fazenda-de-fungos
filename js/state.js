@@ -4,6 +4,7 @@ import {
   CREATURES,
   BUFF_DEFS,
   PLOT_UNLOCK_COSTS,
+  PET_RANKS,
   getItemMeta
 } from './data.js';
 
@@ -64,6 +65,12 @@ export function createInitialState() {
     craftSlots: 2,
     activeCrafts: [], // [{ id, recipeId, startedAt, endsAt }]
     craftQueue: [], // [recipeId, ...]
+    firstPetEggDropped: false,
+    incubatorOwned: false,
+    petEggs: [], // [{ id, rank, hatchSeconds, speciesName, emoji }]
+    incubatingEggs: [], // [{ ...egg, startedAt, endsAt }]
+    pets: [], // [{ id, rank, speciesName, emoji }]
+    equippedPetId: null,
     dungeon: {
       active: false,
       floor: 1,
@@ -109,7 +116,10 @@ export function loadState() {
       dungeon: { ...base.dungeon, ...(parsed.dungeon || {}), active: false, enemy: null },
       craftSlots: Math.min(10, Math.max(2, Number(parsed.craftSlots) || 2)),
       activeCrafts: Array.isArray(parsed.activeCrafts) ? parsed.activeCrafts : [],
-      craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : []
+      craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : [],
+      petEggs: Array.isArray(parsed.petEggs) ? parsed.petEggs : [],
+      incubatingEggs: Array.isArray(parsed.incubatingEggs) ? parsed.incubatingEggs : [],
+      pets: Array.isArray(parsed.pets) ? parsed.pets : []
     };
     // Migração de save antigo com activeCraft único
     if (parsed.activeCraft && merged.activeCrafts.length === 0) {
@@ -262,9 +272,14 @@ export function getCraftSlotCost(state) {
 export function getGnomeDerivedStats(state, now = Date.now()) {
   const { powerMult } = getActiveBuffMultipliers(state, now);
   const s = state.gnomeStats || { vit: 0, atk: 0, def: 0, spd: 0 };
-  const hpMax = Math.round((60 + (state.gnomeLevel - 1) * 10.8 + s.vit * 16.2));
-  const atk = Math.round((10 + (state.gnomeLevel - 1) * 2.7 + s.atk * 3.6) * powerMult * 0.9);
-  const def = Math.round((1 + Math.floor((state.gnomeLevel - 1) * 0.54) + s.def * 1.8));
+  const equippedPet = (state.pets || []).find((p) => p.id === state.equippedPetId);
+  const petRank = equippedPet ? PET_RANKS[equippedPet.rank] : null;
+  const petHp = petRank ? petRank.hpBonus : 0;
+  const petAtk = petRank ? petRank.atkBonus : 0;
+
+  const hpMax = Math.round(60 + (state.gnomeLevel - 1) * 10.8 + s.vit * 16.2 + petHp);
+  const atk = Math.round((10 + (state.gnomeLevel - 1) * 2.7 + s.atk * 3.6 + petAtk) * powerMult * 0.9);
+  const def = Math.round(1 + Math.floor((state.gnomeLevel - 1) * 0.54) + s.def * 1.8);
   const spd = 1 + s.spd * 0.11;
   return { hpMax, atk, def, spd };
 }

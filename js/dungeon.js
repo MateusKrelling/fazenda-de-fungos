@@ -1,4 +1,4 @@
-import { DUNGEON_ENEMIES, MUSHROOMS, getItemMeta } from './data.js';
+import { DUNGEON_ENEMIES, MUSHROOMS, getItemMeta, rollPetEgg } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, addItem, addSeed, saveState } from './state.js';
 
 const BOSS_NAMES = [
@@ -84,9 +84,9 @@ export class DungeonController {
         isBoss: false,
         x: Math.min(545, Math.max(145, ex)),
         y: Math.min(192, Math.max(52, ey)),
-        hp: Math.round(tpl.baseHp * scale * 1.2),
-        hpMax: Math.round(tpl.baseHp * scale * 1.2),
-        atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16) * 1.2),
+        hp: Math.round(tpl.baseHp * scale * 1.44),
+        hpMax: Math.round(tpl.baseHp * scale * 1.44),
+        atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16) * 1.32),
         xp: Math.round(tpl.xp * (1 + (floor - 1) * 0.2))
       });
     }
@@ -100,9 +100,9 @@ export class DungeonController {
         isBoss: true,
         x: 565,
         y: 122,
-        hp: Math.round(115 * scale * 1.2),
-        hpMax: Math.round(115 * scale * 1.2),
-        atk: Math.round(14 * (1 + (floor - 1) * 0.17) * 1.2),
+        hp: Math.round(115 * scale * 1.32),
+        hpMax: Math.round(115 * scale * 1.32),
+        atk: Math.round(14 * (1 + (floor - 1) * 0.17) * 1.26),
         xp: Math.round(85 * (1 + (floor - 1) * 0.22))
       });
       this.state.dungeon.log.push(`👑 Andar ${floor} (Chefe): 6 criaturas e ${bossTpl.name} aguardam!`);
@@ -369,6 +369,18 @@ export class DungeonController {
       const seedId = d.floor >= 7 ? 'sombra' : d.floor >= 4 ? 'dourado' : 'lunar';
       d.lootSeeds[seedId] = (d.lootSeeds[seedId] || 0) + 1;
       extra += ` +1 🌱 ${MUSHROOMS[seedId].name}`;
+    }
+
+    // Ovo de Pet: apenas chefes a partir do Andar 20 (100% na 1ª vez, 5% depois)
+    if (enemy.isBoss && d.floor >= 20) {
+      const eggChance = !this.state.firstPetEggDropped ? 1.0 : 0.05;
+      if (Math.random() <= eggChance) {
+        this.state.firstPetEggDropped = true;
+        const egg = rollPetEgg();
+        this.state.petEggs.push(egg);
+        extra += ` +1 🥚 Ovo Rank ${egg.rank}!`;
+        d.log.push(`🥚 O Chefe do Andar ${d.floor} dropou um Ovo de Pet Rank ${egg.rank}!`);
+      }
     }
 
     if (enemy.isBoss) {

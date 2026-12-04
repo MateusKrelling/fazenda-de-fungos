@@ -265,6 +265,49 @@ export const DUNGEON_ENEMIES = [
   { name: 'Guardião do Abismo', emoji: '💀', minFloor: 10, baseHp: 110, baseAtk: 16, xp: 68 }
 ];
 
+export const INCUBATOR_COST = 350;
+export const INCUBATOR_SLOTS = 2;
+
+export const PET_RANKS = {
+  D: { rank: 'D', hatchSeconds: 2 * 3600, weight: 42, atkBonus: 3, hpBonus: 15, color: '#9fb0a2' },
+  C: { rank: 'C', hatchSeconds: 4 * 3600, weight: 28, atkBonus: 6, hpBonus: 30, color: '#6ec486' },
+  B: { rank: 'B', hatchSeconds: 6 * 3600, weight: 16, atkBonus: 11, hpBonus: 55, color: '#58c9b9' },
+  A: { rank: 'A', hatchSeconds: 8 * 3600, weight: 9, atkBonus: 18, hpBonus: 90, color: '#e0b354' },
+  S: { rank: 'S', hatchSeconds: 10 * 3600, weight: 4, atkBonus: 28, hpBonus: 140, color: '#eb8854' },
+  SS: { rank: 'SS', hatchSeconds: 12 * 3600, weight: 1, atkBonus: 45, hpBonus: 220, color: '#f5d76e' }
+};
+
+export const PET_SPECIES = [
+  { name: 'Sapo-Cogumelo', emoji: '🐸' },
+  { name: 'Raposa-Esporo', emoji: '🦊' },
+  { name: 'Coruja-Lunar', emoji: '🦉' },
+  { name: 'Texugo-Musgo', emoji: '🦡' },
+  { name: 'Cervo-Brilho', emoji: '🦌' },
+  { name: 'Dragão-Fúngico', emoji: '🐉' }
+];
+
+export function rollPetEgg() {
+  const ranks = Object.values(PET_RANKS);
+  const total = ranks.reduce((sum, r) => sum + r.weight, 0);
+  let r = Math.random() * total;
+  let chosen = ranks[0];
+  for (const item of ranks) {
+    r -= item.weight;
+    if (r <= 0) {
+      chosen = item;
+      break;
+    }
+  }
+  const species = PET_SPECIES[Math.floor(Math.random() * PET_SPECIES.length)];
+  return {
+    id: `egg_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    rank: chosen.rank,
+    hatchSeconds: chosen.hatchSeconds,
+    speciesName: species.name,
+    emoji: species.emoji
+  };
+}
+
 export const DUNGEON_FLOORS = [
   {
     id: 'borda',

@@ -1,4 +1,4 @@
-import { MUSHROOMS, RECIPES, GNOME_SKILLS, BUFF_DEFS, getItemMeta } from './data.js';
+import { MUSHROOMS, RECIPES, GNOME_SKILLS, INCUBATOR_COST, INCUBATOR_SLOTS, BUFF_DEFS, getItemMeta } from './data.js';
 import {
   loadState,
   saveState,
@@ -29,6 +29,7 @@ const canvas = document.getElementById('world-canvas');
 const MENU_TITLES = {
   farm: '🌱 Canteiros da Clareira',
   gnome: '🧙‍♂️ Gnomo — Status & Habilidades',
+  pets: '🐾 Companheiros Animais & Incubadora',
   craft: '⚗️ Alquimia, Chás & Cachimbo',
   dungeon: '🕳️ Masmorra do Poço',
   orders: '📜 Pedidos das Criaturas',
@@ -465,6 +466,55 @@ const actions = {
     saveState(state);
     refreshUI();
   },
+  buyIncubator: () => {
+    if (state.incubatorOwned || state.gold < INCUBATOR_COST) return;
+    state.gold -= INCUBATOR_COST;
+    state.incubatorOwned = true;
+    showToast('🥚 Incubadora comprada! Agora você pode chocar até 2 ovos por vez.');
+    saveState(state);
+    refreshUI();
+  },
+  incubateEgg: (eggId) => {
+    if (!state.incubatorOwned || state.incubatingEggs.length >= INCUBATOR_SLOTS) return;
+    const idx = state.petEggs.findIndex((e) => e.id === eggId);
+    if (idx === -1) return;
+    const [egg] = state.petEggs.splice(idx, 1);
+    const now = Date.now();
+    state.incubatingEggs.push({
+      ...egg,
+      startedAt: now,
+      endsAt: now + egg.hatchSeconds * 1000
+    });
+    showToast(`🥚 Ovo Rank ${egg.rank} colocado na incubadora!`);
+    saveState(state);
+    refreshUI();
+  },
+  hatchEgg: (eggId) => {
+    const idx = state.incubatingEggs.findIndex((e) => e.id === eggId);
+    if (idx === -1) return;
+    const egg = state.incubatingEggs[idx];
+    if (Date.now() < egg.endsAt) return;
+    state.incubatingEggs.splice(idx, 1);
+    const pet = {
+      id: `pet_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+      rank: egg.rank,
+      speciesName: egg.speciesName,
+      emoji: egg.emoji
+    };
+    state.pets.push(pet);
+    if (!state.equippedPetId) state.equippedPetId = pet.id;
+    showToast(`🐣 Nasceu ${pet.emoji} ${pet.speciesName} (Rank ${pet.rank})!`);
+    saveState(state);
+    refreshUI();
+  },
+  equipPet: (petId) => {
+    state.equippedPetId = state.equippedPetId === petId ? null : petId;
+    const { hpMax } = getGnomeDerivedStats(state);
+    state.gnomeHpMax = hpMax;
+    state.gnomeHp = Math.min(state.gnomeHp, hpMax);
+    saveState(state);
+    refreshUI();
+  },
   deliverOrder,
   skipOrder: (orderId) => {
     const idx = state.orders.findIndex((o) => o.id === orderId);
@@ -578,7 +628,7 @@ setInterval(() => {
   }
 
   renderHud(state, world, now);
-  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft' || openMenu === 'gnome')) {
+  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft' || openMenu === 'gnome' || openMenu === 'pets')) {
     renderPanel(state, actions, now);
   }
 }, 500);

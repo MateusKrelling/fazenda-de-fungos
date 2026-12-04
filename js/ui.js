@@ -2,6 +2,9 @@ import {
   MUSHROOMS,
   RECIPES,
   GNOME_SKILLS,
+  PET_RANKS,
+  INCUBATOR_COST,
+  INCUBATOR_SLOTS,
   BUFF_DEFS,
   getItemMeta
 } from './data.js';
@@ -18,8 +21,10 @@ import {
 
 export function formatTime(sec) {
   const s = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(s / 60);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
   const rem = s % 60;
+  if (h > 0) return `${h}h ${m.toString().padStart(2, '0')}m`;
   if (m > 0) return `${m}m ${rem.toString().padStart(2, '0')}s`;
   return `${rem}s`;
 }
@@ -92,6 +97,9 @@ export function renderPanel(state, actions, now) {
   } else if (state.activeTab === 'gnome') {
     body.innerHTML = renderGnomeTab(state, now);
     bindGnomeEvents(body, actions);
+  } else if (state.activeTab === 'pets') {
+    body.innerHTML = renderPetsTab(state, now);
+    bindPetsEvents(body, actions);
   } else if (state.activeTab === 'craft') {
     body.innerHTML = renderCraftTab(state, now);
     bindCraftEvents(body, actions);
@@ -394,6 +402,133 @@ function bindGnomeEvents(body, actions) {
   });
   body.querySelectorAll('[data-upgrade-skill]').forEach((btn) => {
     btn.addEventListener('click', () => actions.upgradeGnomeSkill(btn.dataset.upgradeSkill));
+  });
+}
+
+function renderPetsTab(state, now) {
+  const unlocked = (state.dungeon.maxFloorReached || 0) >= 20 || state.firstPetEggDropped || state.pets.length > 0;
+
+  let incubatorHtml = '';
+  if (!state.incubatorOwned) {
+    incubatorHtml = `
+      <div class="item-card">
+        <div class="item-card-top">
+          <div>
+            <div class="item-name">🥚 Incubadora de Ovos</div>
+            <div class="item-sub">Choca até ${INCUBATOR_SLOTS} ovos por vez em tempo real (não pode ser melhorada).</div>
+          </div>
+          <button class="btn btn-sm btn-gold" id="btn-buy-incubator" ${state.gold < INCUBATOR_COST ? 'disabled' : ''}>
+            Comprar (${INCUBATOR_COST} 🪙)
+          </button>
+        </div>
+      </div>
+    `;
+  } else {
+    const slotsCards =
+      state.incubatingEggs.length === 0
+        ? '<p class="muted-text">Incubadora vazia (0/2 espaços ocupados).</p>'
+        : state.incubatingEggs
+            .map((egg) => {
+              const total = Math.max(1000, egg.endsAt - egg.startedAt);
+              const pct = Math.min(100, Math.round(((now - egg.startedAt) / total) * 100));
+              const ready = now >= egg.endsAt;
+              const remSec = Math.max(0, (egg.endsAt - now) / 1000);
+              return `
+                <div class="item-card">
+                  <div class="item-card-top">
+                    <div class="item-name">🥚 Ovo Rank ${egg.rank}</div>
+                    ${
+                      ready
+                        ? `<button class="btn btn-sm btn-primary" data-hatch-egg="${egg.id}">🐣 Chocar!</button>`
+                        : `<span class="tag tag-moss">⏳ ${formatTime(remSec)}</span>`
+                    }
+                  </div>
+                  <div class="progress-track"><div class="progress-fill gold" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            })
+            .join('');
+
+    incubatorHtml = `
+      <div class="section-header">
+        <h2 class="section-title">Incubadora (${state.incubatingEggs.length}/${INCUBATOR_SLOTS} — Fixo)</h2>
+      </div>
+      <div class="card-list">${slotsCards}</div>
+    `;
+  }
+
+  const eggsHtml =
+    state.petEggs.length === 0
+      ? '<p class="muted-text">Nenhum ovo guardado. Derrote chefes a partir do <strong>Andar 20</strong> do Poço (100% na 1ª vez, 5% depois).</p>'
+      : state.petEggs
+          .map((egg) => {
+            const canIncubate = state.incubatorOwned && state.incubatingEggs.length < INCUBATOR_SLOTS;
+            return `
+              <div class="item-card">
+                <div class="item-card-top">
+                  <div>
+                    <div class="item-name">🥚 Ovo Misterioso — Rank ${egg.rank}</div>
+                    <div class="item-sub">Tempo de incubação: ${formatTime(egg.hatchSeconds)}</div>
+                  </div>
+                  <button class="btn btn-sm btn-primary" data-incubate-egg="${egg.id}" ${canIncubate ? '' : 'disabled'}>
+                    🔥 Incubar
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+  const petsHtml =
+    state.pets.length === 0
+      ? '<p class="muted-text">Você ainda não chocou nenhum companheiro animal.</p>'
+      : state.pets
+          .map((pet) => {
+            const r = PET_RANKS[pet.rank] || PET_RANKS.D;
+            const isEquipped = state.equippedPetId === pet.id;
+            return `
+              <div class="item-card">
+                <div class="item-card-top">
+                  <div class="item-title-row">
+                    <span class="item-emoji">${pet.emoji}</span>
+                    <div>
+                      <div class="item-name">${pet.speciesName} <span class="tag tag-gold">Rank ${pet.rank}</span></div>
+                      <div class="item-sub">Bônus: +${r.atkBonus} ATQ • +${r.hpBonus} HP</div>
+                    </div>
+                  </div>
+                  <button class="btn btn-sm ${isEquipped ? 'btn-gold' : 'btn-primary'}" data-equip-pet="${pet.id}">
+                    ${isEquipped ? '✅ Equipado' : 'Equipar'}
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+  return `
+    ${
+      !unlocked
+        ? `<div class="item-card"><p class="muted-text">🔒 Chegue ao <strong>Andar 20</strong> do Poço e derrote o chefão para desbloquear seu primeiro Ovo de Pet (100% garantido na 1ª vez)!</p></div>`
+        : ''
+    }
+    ${incubatorHtml}
+    <div class="section-header"><h2 class="section-title">Ovos de Pet (${state.petEggs.length})</h2></div>
+    <div class="card-list">${eggsHtml}</div>
+    <div class="section-header"><h2 class="section-title">Companheiros Animais (${state.pets.length})</h2></div>
+    <div class="card-list">${petsHtml}</div>
+  `;
+}
+
+function bindPetsEvents(body, actions) {
+  body.querySelector('#btn-buy-incubator')?.addEventListener('click', actions.buyIncubator);
+  body.querySelectorAll('[data-incubate-egg]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.incubateEgg(btn.dataset.incubateEgg));
+  });
+  body.querySelectorAll('[data-hatch-egg]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.hatchEgg(btn.dataset.hatchEgg));
+  });
+  body.querySelectorAll('[data-equip-pet]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.equipPet(btn.dataset.equipPet));
   });
 }
 
