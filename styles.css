@@ -654,7 +654,47 @@ html, body {
   margin-top: 10px;
 }
 
+/* Live Dungeon Well Viewer */
+.dungeon-modal-card {
+  width: min(720px, calc(100vw - 24px));
+  background: var(--glass-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#dungeon-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: #0c1215;
+  display: block;
+}
+
+.dv-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dv-unit {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
 @media (max-width: 720px) {
+  .dv-bars { grid-template-columns: 1fr; }
   .dock-label { display: none; }
   .hud-brand .brand-subtitle { display: none; }
   .stat-label { display: none; }

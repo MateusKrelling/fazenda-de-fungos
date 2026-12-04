@@ -27,9 +27,24 @@ export function createInitialState() {
     craftFilter: 'all',
     autoHarvest: false,
     gnomeLevel: 1,
+    gnomeXp: 0,
+    gnomeXpNext: 40,
+    skillPoints: 1,
+    gnomeStats: {
+      vit: 0,
+      atk: 0,
+      def: 0,
+      spd: 0
+    },
+    gnomeSkills: {
+      anel_fumaca: 0,
+      brasa: 0,
+      nevoa: 0,
+      sopro_esporos: 0
+    },
     gnomePower: 12,
-    gnomeHpMax: 55,
-    gnomeHp: 55,
+    gnomeHpMax: 60,
+    gnomeHp: 60,
     seeds: {
       brilho: 4,
       musgo: 2,
@@ -40,7 +55,8 @@ export function createInitialState() {
     },
     inventory: {
       brilho: 2,
-      musgo: 1
+      musgo: 1,
+      pocao_brilho: 1
     },
     plots,
     orders: [],
@@ -50,13 +66,16 @@ export function createInitialState() {
     craftQueue: [], // [recipeId, ...]
     dungeon: {
       active: false,
-      floorId: null,
-      startedAt: null,
-      endsAt: null,
-      enemyHp: 0,
-      enemyHpMax: 0,
-      gnomeHp: 55,
-      log: ['O poço antigo aguarda uma expedição.']
+      floor: 1,
+      maxFloorReached: 0,
+      enemy: null,
+      attackCount: 0,
+      potionsUsed: 0,
+      lootGold: 0,
+      lootXp: 0,
+      lootItems: {},
+      lootSeeds: {},
+      log: ['O poço antigo aguarda uma descida.']
     },
     stats: {
       harvested: 0,
@@ -82,10 +101,12 @@ export function loadState() {
     const merged = {
       ...base,
       ...parsed,
+      gnomeStats: { ...base.gnomeStats, ...(parsed.gnomeStats || {}) },
+      gnomeSkills: { ...base.gnomeSkills, ...(parsed.gnomeSkills || {}) },
       seeds: { ...base.seeds, ...(parsed.seeds || {}) },
       inventory: { ...(parsed.inventory || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
-      dungeon: { ...base.dungeon, ...(parsed.dungeon || {}) },
+      dungeon: { ...base.dungeon, ...(parsed.dungeon || {}), active: false, enemy: null },
       craftSlots: Math.min(10, Math.max(2, Number(parsed.craftSlots) || 2)),
       activeCrafts: Array.isArray(parsed.activeCrafts) ? parsed.activeCrafts : [],
       craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : []
@@ -236,4 +257,34 @@ export const MAX_CRAFT_SLOTS = 10;
 export function getCraftSlotCost(state) {
   const extra = Math.max(0, state.craftSlots - 2);
   return Math.round(45 * Math.pow(1.5, extra));
+}
+
+export function getGnomeDerivedStats(state, now = Date.now()) {
+  const { powerMult } = getActiveBuffMultipliers(state, now);
+  const s = state.gnomeStats || { vit: 0, atk: 0, def: 0, spd: 0 };
+  const hpMax = 60 + (state.gnomeLevel - 1) * 12 + s.vit * 18;
+  const atk = Math.round((10 + (state.gnomeLevel - 1) * 3 + s.atk * 4) * powerMult);
+  const def = 1 + Math.floor((state.gnomeLevel - 1) * 0.6) + s.def * 2;
+  const spd = 1 + s.spd * 0.12;
+  return { hpMax, atk, def, spd };
+}
+
+export function getStatUpgradeCost(currentRank) {
+  return Math.round(30 * Math.pow(1.45, currentRank || 0));
+}
+
+export function grantGnomeXp(state, amount) {
+  state.gnomeXp = (state.gnomeXp || 0) + amount;
+  let leveledUp = 0;
+  while (state.gnomeXp >= state.gnomeXpNext) {
+    state.gnomeXp -= state.gnomeXpNext;
+    state.gnomeLevel += 1;
+    state.skillPoints = (state.skillPoints || 0) + 1;
+    state.gnomeXpNext = Math.round(40 * Math.pow(1.38, state.gnomeLevel - 1));
+    const { hpMax } = getGnomeDerivedStats(state);
+    state.gnomeHpMax = hpMax;
+    state.gnomeHp = Math.min(hpMax, state.gnomeHp + 20);
+    leveledUp += 1;
+  }
+  return leveledUp;
 }

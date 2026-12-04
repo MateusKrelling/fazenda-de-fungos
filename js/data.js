@@ -225,6 +225,46 @@ export const RECIPES = {
   }
 };
 
+export const GNOME_SKILLS = {
+  anel_fumaca: {
+    id: 'anel_fumaca',
+    name: 'Anel de Fumaça',
+    emoji: '💨',
+    maxLevel: 5,
+    desc: 'A cada 3 ataques com o cachimbo, dispara um anel mágico que causa dano extra (+35% por nível).'
+  },
+  brasa: {
+    id: 'brasa',
+    name: 'Brasa do Cachimbo',
+    emoji: '🔥',
+    maxLevel: 5,
+    desc: 'Queima as sombras causando dano contínuo extra (+3 de dano por turno por nível).'
+  },
+  nevoa: {
+    id: 'nevoa',
+    name: 'Névoa Protetora',
+    emoji: '🌫️',
+    maxLevel: 5,
+    desc: 'Envolve o gnomo em fumaça aromática (+6% chance de esquiva por nível).'
+  },
+  sopro_esporos: {
+    id: 'sopro_esporos',
+    name: 'Sopro de Esporos',
+    emoji: '✨',
+    maxLevel: 5,
+    desc: 'Os ataques do cachimbo drenam vitalidade das sombras (+4% de roubo de vida por nível).'
+  }
+};
+
+export const DUNGEON_ENEMIES = [
+  { name: 'Sombra Rastejante', emoji: '🕷️', minFloor: 1, baseHp: 28, baseAtk: 5, xp: 14 },
+  { name: 'Besouro de Esporo', emoji: '🪲', minFloor: 1, baseHp: 34, baseAtk: 6, xp: 16 },
+  { name: 'Morcego Sombrio', emoji: '🦇', minFloor: 3, baseHp: 46, baseAtk: 8, xp: 24 },
+  { name: 'Limo Fúngico', emoji: '🟢', minFloor: 5, baseHp: 62, baseAtk: 10, xp: 34 },
+  { name: 'Espectro da Raiz', emoji: '👻', minFloor: 7, baseHp: 82, baseAtk: 13, xp: 48 },
+  { name: 'Guardião do Abismo', emoji: '💀', minFloor: 10, baseHp: 110, baseAtk: 16, xp: 68 }
+];
+
 export const DUNGEON_FLOORS = [
   {
     id: 'borda',

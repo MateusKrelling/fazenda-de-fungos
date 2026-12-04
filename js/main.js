@@ -1,4 +1,4 @@
-import { MUSHROOMS, RECIPES, DUNGEON_FLOORS, BUFF_DEFS, getItemMeta } from './data.js';
+import { MUSHROOMS, RECIPES, GNOME_SKILLS, BUFF_DEFS, getItemMeta } from './data.js';
 import {
   loadState,
   saveState,
@@ -13,11 +13,13 @@ import {
   consumeIngredients,
   addItem,
   addSeed,
-  getGnomeUpgradeCost,
+  getGnomeDerivedStats,
+  getStatUpgradeCost,
   MAX_CRAFT_SLOTS,
   getCraftSlotCost
 } from './state.js';
 import { ForestWorld, STATIONS, getPlotRects } from './world.js';
+import { DungeonController } from './dungeon.js';
 import { renderHud, renderQuickSeeds, renderPanel, showToast } from './ui.js';
 
 let state = loadState();
@@ -26,6 +28,7 @@ const canvas = document.getElementById('world-canvas');
 
 const MENU_TITLES = {
   farm: '🌱 Canteiros da Clareira',
+  gnome: '🧙‍♂️ Gnomo — Status & Habilidades',
   craft: '⚗️ Alquimia, Chás & Cachimbo',
   dungeon: '🕳️ Masmorra do Poço',
   orders: '📜 Pedidos das Criaturas',
@@ -37,6 +40,11 @@ let openMenu = null;
 const world = new ForestWorld(canvas, state, {
   onPlotClick: (index) => handlePlotClick(index),
   onOpenMenu: (menu) => setOpenMenu(menu)
+});
+
+const dungeonCtrl = new DungeonController(state, {
+  onNotify: (msg) => showToast(msg),
+  onRefresh: () => refreshUI()
 });
 
 function setOpenMenu(menu) {
@@ -418,15 +426,42 @@ const actions = {
     refreshUI();
   },
   useCraftedBuff,
-  startDungeon,
-  upgradeGnome: () => {
-    const cost = getGnomeUpgradeCost(state);
+  enterWellDungeon: () => {
+    setOpenMenu(null);
+    dungeonCtrl.enter();
+  },
+  smokePipeHeal: () => {
+    if (state.dungeon.active) return;
+    const { hpMax } = getGnomeDerivedStats(state);
+    if (state.gnomeHp >= hpMax) return;
+    const healAmt = Math.round(hpMax * 0.45);
+    state.gnomeHp = Math.min(hpMax, state.gnomeHp + healAmt);
+    world.spawnBurst(world.gnome.x, world.gnome.y - 14, '#c8f0e2', 12);
+    world.spawnFloatingText(world.gnome.x, world.gnome.y - 28, `🚬 +${healAmt} HP`, '#9df5b6');
+    showToast(`O gnomo fumou seu cachimbo e recuperou +${healAmt} HP!`);
+    saveState(state);
+    refreshUI();
+  },
+  upgradeGnomeStat: (statKey) => {
+    const rank = state.gnomeStats?.[statKey] || 0;
+    const cost = getStatUpgradeCost(rank);
     if (state.gold < cost) return;
     state.gold -= cost;
-    state.gnomeLevel += 1;
-    state.gnomePower += 6;
-    state.gnomeHpMax += 15;
-    showToast(`Gnomo treinado para o Nível ${state.gnomeLevel} (Força ${state.gnomePower})!`);
+    state.gnomeStats[statKey] = rank + 1;
+    const { hpMax } = getGnomeDerivedStats(state);
+    state.gnomeHpMax = hpMax;
+    if (statKey === 'vit') state.gnomeHp = Math.min(hpMax, state.gnomeHp + 18);
+    saveState(state);
+    refreshUI();
+  },
+  upgradeGnomeSkill: (skillId) => {
+    const sk = GNOME_SKILLS[skillId];
+    if (!sk || (state.skillPoints || 0) <= 0) return;
+    const cur = state.gnomeSkills?.[skillId] || 0;
+    if (cur >= sk.maxLevel) return;
+    state.skillPoints -= 1;
+    state.gnomeSkills[skillId] = cur + 1;
+    showToast(`Habilidade ${sk.emoji} ${sk.name} aprimorada para Nível ${cur + 1}!`);
     saveState(state);
     refreshUI();
   },
@@ -482,6 +517,7 @@ document.getElementById('btn-close-drawer').addEventListener('click', () => setO
 document.getElementById('btn-focus-gnome').addEventListener('click', () => world.focusOnGnome());
 document.getElementById('btn-zoom-in').addEventListener('click', () => world.adjustZoom(0.15));
 document.getElementById('btn-zoom-out').addEventListener('click', () => world.adjustZoom(-0.15));
+document.getElementById('btn-rescue-bucket').addEventListener('click', () => dungeonCtrl.rescueWithBucket());
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -506,6 +542,7 @@ document.getElementById('btn-reset-game').addEventListener('click', () => {
   resetSavedState();
   state = createInitialState();
   world.state = state;
+  dungeonCtrl.state = state;
   world.taskQueue = [];
   world.currentTask = null;
   settingsModal.classList.add('hidden');
@@ -522,12 +559,13 @@ function frame(ts) {
 
   world.update(dt, now);
   world.render(now);
+  dungeonCtrl.update(dt, now);
+  dungeonCtrl.render(now);
   requestAnimationFrame(frame);
 }
 
 setInterval(() => {
   const now = Date.now();
-  updateDungeon(now);
   updateCraft(now);
 
   // Auto-colheita opcional
@@ -540,7 +578,7 @@ setInterval(() => {
   }
 
   renderHud(state, world, now);
-  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft')) {
+  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft' || openMenu === 'gnome')) {
     renderPanel(state, actions, now);
   }
 }, 500);

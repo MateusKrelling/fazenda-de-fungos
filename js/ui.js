@@ -1,7 +1,7 @@
 import {
   MUSHROOMS,
   RECIPES,
-  DUNGEON_FLOORS,
+  GNOME_SKILLS,
   BUFF_DEFS,
   getItemMeta
 } from './data.js';
@@ -10,8 +10,8 @@ import {
   isPlotReady,
   getPlotUnlockCost,
   hasIngredients,
-  getActiveBuffMultipliers,
-  getGnomeUpgradeCost,
+  getGnomeDerivedStats,
+  getStatUpgradeCost,
   MAX_CRAFT_SLOTS,
   getCraftSlotCost
 } from './state.js';
@@ -45,6 +45,13 @@ export function renderHud(state, world, now) {
   const badge = document.getElementById('orders-badge');
   badge.textContent = readyOrders;
   badge.style.display = readyOrders > 0 ? 'inline-block' : 'none';
+
+  const skillBadge = document.getElementById('skill-badge');
+  if (skillBadge) {
+    const sp = state.skillPoints || 0;
+    skillBadge.textContent = sp;
+    skillBadge.style.display = sp > 0 ? 'inline-block' : 'none';
+  }
 
   // Buffs ativos
   const buffsBar = document.getElementById('buffs-bar');
@@ -82,6 +89,9 @@ export function renderPanel(state, actions, now) {
   if (state.activeTab === 'farm') {
     body.innerHTML = renderFarmTab(state, now);
     bindFarmEvents(body, actions);
+  } else if (state.activeTab === 'gnome') {
+    body.innerHTML = renderGnomeTab(state, now);
+    bindGnomeEvents(body, actions);
   } else if (state.activeTab === 'craft') {
     body.innerHTML = renderCraftTab(state, now);
     bindCraftEvents(body, actions);
@@ -289,90 +299,141 @@ function bindCraftEvents(body, actions) {
   });
 }
 
-function renderDungeonTab(state, now) {
-  const { powerMult } = getActiveBuffMultipliers(state, now);
-  const effectivePower = Math.round(state.gnomePower * powerMult);
-  const upgCost = getGnomeUpgradeCost(state);
+function renderGnomeTab(state, now) {
+  const stats = getGnomeDerivedStats(state, now);
+  const hpPct = Math.max(0, Math.min(100, Math.round((state.gnomeHp / stats.hpMax) * 100)));
+  const xpPct = Math.max(0, Math.min(100, Math.round((state.gnomeXp / state.gnomeXpNext) * 100)));
+  const canSmokeHeal = !state.dungeon.active && state.gnomeHp < stats.hpMax;
 
-  let activeBlock = '';
-  if (state.dungeon.active) {
-    const floor = DUNGEON_FLOORS.find((f) => f.id === state.dungeon.floorId);
-    const total = Math.max(1000, state.dungeon.endsAt - state.dungeon.startedAt);
-    const pct = Math.min(100, Math.round(((now - state.dungeon.startedAt) / total) * 100));
-    const enemyPct = Math.max(
-      0,
-      Math.round((state.dungeon.enemyHp / Math.max(1, state.dungeon.enemyHpMax)) * 100)
-    );
-    activeBlock = `
-      <div class="item-card">
-        <div class="item-card-top">
-          <div class="item-name">⚔️ Explorando: ${floor?.name || 'Poço'}</div>
-          <span class="tag tag-ember">${pct}%</span>
-        </div>
-        <div class="item-sub">${floor?.enemy.emoji} ${floor?.enemy.name} — HP ${Math.ceil(state.dungeon.enemyHp)}/${state.dungeon.enemyHpMax}</div>
-        <div class="progress-track"><div class="progress-fill hp" style="width:${enemyPct}%"></div></div>
-        <div class="item-sub">Progresso da expedição</div>
-        <div class="progress-track"><div class="progress-fill gold" style="width:${pct}%"></div></div>
-      </div>
-    `;
-  }
+  const statList = [
+    { key: 'vit', name: 'Vitalidade', emoji: '❤️', val: `${stats.hpMax} HP`, bonus: '+18 HP' },
+    { key: 'atk', name: 'Potência do Cachimbo', emoji: '🚬', val: `${stats.atk} ATQ`, bonus: '+4 ATQ' },
+    { key: 'def', name: 'Defesa de Musgo', emoji: '🛡️', val: `${stats.def} DEF`, bonus: '+2 DEF' },
+    { key: 'spd', name: 'Fôlego', emoji: '💨', val: `${stats.spd.toFixed(2)}x`, bonus: '+12% Vel.' }
+  ];
 
-  const floorsHtml = DUNGEON_FLOORS.map((f) => {
-    const rewardsText = f.lootTable
-      .map((l) => (l.type === 'seed' ? `🌱 ${MUSHROOMS[l.id].name}` : `${getItemMeta(l.id).emoji} ${getItemMeta(l.id).name}`))
-      .join(' • ');
-
-    return `
-      <div class="item-card">
-        <div class="item-card-top">
-          <div class="item-title-row">
-            <span class="item-emoji">${f.enemy.emoji}</span>
-            <div>
-              <div class="item-name">${f.name} (${f.depth})</div>
-              <div class="item-sub">Inimigo: ${f.enemy.name} • Força rec.: ${f.recommendedPower}</div>
+  const statsHtml = statList
+    .map((st) => {
+      const rank = state.gnomeStats?.[st.key] || 0;
+      const cost = getStatUpgradeCost(rank);
+      return `
+        <div class="item-card">
+          <div class="item-card-top">
+            <div class="item-title-row">
+              <span class="item-emoji">${st.emoji}</span>
+              <div>
+                <div class="item-name">${st.name} (Nv.${rank})</div>
+                <div class="item-sub">Atual: ${st.val} • Próx.: ${st.bonus}</div>
+              </div>
             </div>
+            <button class="btn btn-sm btn-gold" data-upgrade-stat="${st.key}" ${state.gold < cost ? 'disabled' : ''}>
+              ⬆️ ${cost} 🪙
+            </button>
           </div>
-          <span class="tag tag-gold">${f.goldRange[0]}-${f.goldRange[1]} 🪙</span>
         </div>
-        <div class="item-sub">Saques possíveis: ${rewardsText}</div>
-        <div class="card-actions">
-          <span class="muted-text">Duração: ${f.durationSec}s</span>
-          <button class="btn btn-sm btn-primary" data-dungeon-start="${f.id}" ${state.dungeon.active ? 'disabled' : ''}>
-            🕳️ Enviar Gnomo
-          </button>
-        </div>
-      </div>
-    `;
-  }).join('');
+      `;
+    })
+    .join('');
 
+  const skillsHtml = Object.values(GNOME_SKILLS)
+    .map((sk) => {
+      const lvl = state.gnomeSkills?.[sk.id] || 0;
+      const isMax = lvl >= sk.maxLevel;
+      const canLearn = !isMax && (state.skillPoints || 0) > 0;
+      return `
+        <div class="item-card">
+          <div class="item-card-top">
+            <div class="item-title-row">
+              <span class="item-emoji">${sk.emoji}</span>
+              <div>
+                <div class="item-name">${sk.name} (${lvl}/${sk.maxLevel})</div>
+                <div class="item-sub">${sk.desc}</div>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-primary" data-upgrade-skill="${sk.id}" ${canLearn ? '' : 'disabled'}>
+              ${isMax ? 'Máx.' : lvl === 0 ? 'Aprender (1 PH)' : 'Melhorar (1 PH)'}
+            </button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="item-card">
+      <div class="item-card-top">
+        <div class="item-name">🧙‍♂️ Gnomo — Nível ${state.gnomeLevel}</div>
+        <span class="tag tag-gold">Pontos de Habilidade: ${state.skillPoints || 0}</span>
+      </div>
+      <div class="item-sub">❤️ Vida: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</div>
+      <div class="progress-track"><div class="progress-fill" style="width:${hpPct}%"></div></div>
+      <div class="item-sub">⭐ XP: ${state.gnomeXp}/${state.gnomeXpNext}</div>
+      <div class="progress-track"><div class="progress-fill gold" style="width:${xpPct}%"></div></div>
+      <div class="card-actions" style="margin-top:4px;">
+        <span class="muted-text">Arma: Cachimbo Mágico</span>
+        <button class="btn btn-sm btn-primary" id="btn-smoke-heal" ${canSmokeHeal ? '' : 'disabled'}>
+          🚬 Fumar Cachimbo (+Vida)
+        </button>
+      </div>
+    </div>
+
+    <div class="section-header"><h2 class="section-title">Aprimorar Status</h2></div>
+    <div class="card-list">${statsHtml}</div>
+
+    <div class="section-header"><h2 class="section-title">Habilidades do Cachimbo</h2></div>
+    <div class="card-list">${skillsHtml}</div>
+  `;
+}
+
+function bindGnomeEvents(body, actions) {
+  body.querySelector('#btn-smoke-heal')?.addEventListener('click', actions.smokePipeHeal);
+  body.querySelectorAll('[data-upgrade-stat]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.upgradeGnomeStat(btn.dataset.upgradeStat));
+  });
+  body.querySelectorAll('[data-upgrade-skill]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.upgradeGnomeSkill(btn.dataset.upgradeSkill));
+  });
+}
+
+function renderDungeonTab(state, now) {
+  const stats = getGnomeDerivedStats(state, now);
+  const potions = state.inventory.pocao_brilho || 0;
   const logsHtml = (state.dungeon.log || [])
-    .slice(-5)
+    .slice(-6)
     .reverse()
     .map((line) => `<div>• ${line}</div>`)
     .join('');
 
   return `
-    <div class="section-header">
-      <h2 class="section-title">Masmorra do Poço</h2>
-      <span class="tag tag-moss">⚔️ Força: ${effectivePower} (Nv.${state.gnomeLevel})</span>
-    </div>
-    <div class="card-actions">
-      <span class="muted-text">Melhore o cajado e a lanterna do gnomo para descer mais fundo.</span>
-      <button class="btn btn-sm btn-gold" id="btn-upgrade-gnome" ${state.gold < upgCost ? 'disabled' : ''}>
-        ⬆️ Treinar Gnomo (${upgCost} 🪙)
+    <div class="item-card">
+      <div class="item-card-top">
+        <div class="item-name">🕳️ Poço das Sombras</div>
+        <span class="tag tag-gold">Recorde: Andar ${state.dungeon.maxFloorReached || 0}</span>
+      </div>
+      <p class="muted-text">
+        Desça andar por andar derrotando sombras com seu cachimbo para ganhar <strong>XP</strong> e <strong>sementes raras</strong>.
+      </p>
+      <div class="ingredients-row">
+        <span class="ing-pill ok">❤️ HP: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</span>
+        <span class="ing-pill ok">🚬 ATQ: ${stats.atk}</span>
+        <span class="ing-pill ${potions > 0 ? 'ok' : 'missing'}">🧪 Poções (auto ≤30%): ${potions}</span>
+      </div>
+      <p class="muted-text">
+        • Ao morrer: volta perdendo <strong>20% do loot</strong>.<br/>
+        • Pedir socorro: outro gnomo te puxa no <strong>balde</strong> sem perder loot!
+      </p>
+      <button class="btn btn-primary" id="btn-enter-well" ${state.dungeon.active ? 'disabled' : ''}>
+        🕳️ Entrar no Poço (Acompanhar Descida)
       </button>
     </div>
-    ${activeBlock}
-    <div class="card-list">${floorsHtml}</div>
+
+    <div class="section-header"><h2 class="section-title">Diário do Poço</h2></div>
     <div class="dungeon-log">${logsHtml}</div>
   `;
 }
 
 function bindDungeonEvents(body, actions) {
-  body.querySelector('#btn-upgrade-gnome')?.addEventListener('click', actions.upgradeGnome);
-  body.querySelectorAll('[data-dungeon-start]').forEach((btn) => {
-    btn.addEventListener('click', () => actions.startDungeon(btn.dataset.dungeonStart));
-  });
+  body.querySelector('#btn-enter-well')?.addEventListener('click', actions.enterWellDungeon);
 }
 
 function renderOrdersTab(state) {

@@ -77,6 +77,11 @@
           <span class="dock-icon">🌱</span>
           <span class="dock-label">Canteiros</span>
         </button>
+        <button class="dock-btn" data-menu="gnome" id="tab-gnome">
+          <span class="dock-icon">🧙‍♂️</span>
+          <span class="dock-label">Gnomo</span>
+          <span class="badge" id="skill-badge" style="display:none">0</span>
+        </button>
         <button class="dock-btn" data-menu="craft" id="tab-craft">
           <span class="dock-icon">⚗️</span>
           <span class="dock-label">Alquimia</span>
@@ -96,6 +101,43 @@
         </button>
       </nav>
     </footer>
+  </div>
+
+  <!-- Tela Visual Ao Vivo da Masmorra do Poço -->
+  <div class="modal-backdrop hidden" id="dungeon-viewer" role="dialog" aria-modal="true" aria-labelledby="dungeon-viewer-title">
+    <div class="dungeon-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="dungeon-viewer-title">🕳️ Descida no Poço — Andar <span id="dv-floor">1</span></h2>
+          <p class="muted-text" id="dv-subtitle">O gnomo luta usando seu cachimbo mágico</p>
+        </div>
+        <button class="btn btn-gold" id="btn-rescue-bucket">🪣 Pedir Socorro (Balde)</button>
+      </div>
+
+      <canvas id="dungeon-canvas" width="680" height="230"></canvas>
+
+      <div class="dv-bars">
+        <div class="dv-unit">
+          <div class="section-header">
+            <strong>🧙‍♂️ Gnomo (Nv.<span id="dv-level">1</span>)</strong>
+            <span id="dv-gnome-hp-text">60/60 HP</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="dv-gnome-hp-bar" style="width:100%"></div></div>
+          <div class="muted-text">🧪 Poções de Cura (auto ≤30%): <strong id="dv-potions">0</strong></div>
+        </div>
+
+        <div class="dv-unit">
+          <div class="section-header">
+            <strong id="dv-enemy-name">🕷️ Sombra</strong>
+            <span id="dv-enemy-hp-text">30/30 HP</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill hp" id="dv-enemy-hp-bar" style="width:100%"></div></div>
+          <div class="muted-text" id="dv-loot-summary">Loot: 0 🪙 • 0 XP</div>
+        </div>
+      </div>
+
+      <div class="dungeon-log" id="dv-log"></div>
+    </div>
   </div>
 
   <!-- Modal de Configurações -->
