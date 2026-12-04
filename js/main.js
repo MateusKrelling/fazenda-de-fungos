@@ -434,7 +434,7 @@ const actions = {
     if (state.dungeon.active) return;
     const { hpMax } = getGnomeDerivedStats(state);
     if (state.gnomeHp >= hpMax) return;
-    const healAmt = Math.round(hpMax * 0.45);
+    const healAmt = Math.round(hpMax * 0.405);
     state.gnomeHp = Math.min(hpMax, state.gnomeHp + healAmt);
     world.spawnBurst(world.gnome.x, world.gnome.y - 14, '#c8f0e2', 12);
     world.spawnFloatingText(world.gnome.x, world.gnome.y - 28, `🚬 +${healAmt} HP`, '#9df5b6');

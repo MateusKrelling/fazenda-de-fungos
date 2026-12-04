@@ -84,9 +84,9 @@ export class DungeonController {
         isBoss: false,
         x: Math.min(545, Math.max(145, ex)),
         y: Math.min(192, Math.max(52, ey)),
-        hp: Math.round(tpl.baseHp * scale),
-        hpMax: Math.round(tpl.baseHp * scale),
-        atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16)),
+        hp: Math.round(tpl.baseHp * scale * 1.2),
+        hpMax: Math.round(tpl.baseHp * scale * 1.2),
+        atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16) * 1.2),
         xp: Math.round(tpl.xp * (1 + (floor - 1) * 0.2))
       });
     }
@@ -100,9 +100,9 @@ export class DungeonController {
         isBoss: true,
         x: 565,
         y: 122,
-        hp: Math.round(115 * scale),
-        hpMax: Math.round(115 * scale),
-        atk: Math.round(14 * (1 + (floor - 1) * 0.17)),
+        hp: Math.round(115 * scale * 1.2),
+        hpMax: Math.round(115 * scale * 1.2),
+        atk: Math.round(14 * (1 + (floor - 1) * 0.17) * 1.2),
         xp: Math.round(85 * (1 + (floor - 1) * 0.22))
       });
       this.state.dungeon.log.push(`👑 Andar ${floor} (Chefe): 6 criaturas e ${bossTpl.name} aguardam!`);
@@ -300,9 +300,9 @@ export class DungeonController {
       this.floats.push({ x: enemy.x + 16, y: enemy.y - 12, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.8 });
     }
 
-    // Sopro de Esporos (roubo de vida)
+    // Sopro de Esporos (roubo de vida nerfado em 10%)
     if ((skills.sopro_esporos || 0) > 0) {
-      const heal = Math.max(1, Math.round(dmg * skills.sopro_esporos * 0.04));
+      const heal = Math.max(1, Math.round(dmg * skills.sopro_esporos * 0.036));
       this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + heal);
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 28, text: `+${heal} HP`, color: '#7be097', life: 0.75 });
     }
@@ -323,11 +323,11 @@ export class DungeonController {
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: `-${taken}`, color: '#ff8a8a', life: 0.85 });
     }
 
-    // 3. Poção de cura automática em <= 30% HP
+    // 3. Poção de cura automática em <= 30% HP (nerfada em 10%)
     if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * 0.3) {
       if ((this.state.inventory.pocao_brilho || 0) > 0) {
         this.state.inventory.pocao_brilho -= 1;
-        const healAmt = Math.round(stats.hpMax * 0.55);
+        const healAmt = Math.round(stats.hpMax * 0.495);
         this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + healAmt);
         d.potionsUsed += 1;
         d.log.push(`🧪 HP ≤30%! Usou Poção de Brilho Vital (+${healAmt} HP).`);
@@ -348,23 +348,24 @@ export class DungeonController {
     this.state.stats.dungeonWins += 1;
 
     const goldDrop = enemy.isBoss
-      ? 18 + d.floor * 3
-      : 2 + Math.floor(d.floor * 0.8) + Math.floor(Math.random() * 3);
+      ? 12 + d.floor * 2
+      : 1 + Math.floor(d.floor * 0.5) + Math.floor(Math.random() * 2);
     d.lootGold += goldDrop;
     d.lootXp += enemy.xp;
 
     const leveled = grantGnomeXp(this.state, enemy.xp);
     let extra = '';
 
-    // Item das sombras
-    if (enemy.isBoss || Math.random() < 0.25) {
+    // Item das sombras (nerfado em lacaios, garantido no chefe)
+    if (enemy.isBoss || Math.random() < 0.14) {
       const itemId = d.floor >= 7 ? 'po_espectro' : d.floor >= 4 ? 'cristal_raiz' : 'orvalho_sombrio';
       d.lootItems[itemId] = (d.lootItems[itemId] || 0) + 1;
       extra += ` +1 ${getItemMeta(itemId).emoji}`;
     }
 
-    // Semente rara (garantida no chefe, chance nos lacaios)
-    if (enemy.isBoss || Math.random() < 0.16) {
+    // Semente de fungo rara: até 20% nos lacaios, 100% garantida no chefe de andar
+    const seedChance = Math.min(0.2, 0.12 + d.floor * 0.01);
+    if (enemy.isBoss || Math.random() < seedChance) {
       const seedId = d.floor >= 7 ? 'sombra' : d.floor >= 4 ? 'dourado' : 'lunar';
       d.lootSeeds[seedId] = (d.lootSeeds[seedId] || 0) + 1;
       extra += ` +1 🌱 ${MUSHROOMS[seedId].name}`;

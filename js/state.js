@@ -262,10 +262,10 @@ export function getCraftSlotCost(state) {
 export function getGnomeDerivedStats(state, now = Date.now()) {
   const { powerMult } = getActiveBuffMultipliers(state, now);
   const s = state.gnomeStats || { vit: 0, atk: 0, def: 0, spd: 0 };
-  const hpMax = 60 + (state.gnomeLevel - 1) * 12 + s.vit * 18;
-  const atk = Math.round((10 + (state.gnomeLevel - 1) * 3 + s.atk * 4) * powerMult);
-  const def = 1 + Math.floor((state.gnomeLevel - 1) * 0.6) + s.def * 2;
-  const spd = 1 + s.spd * 0.12;
+  const hpMax = Math.round((60 + (state.gnomeLevel - 1) * 10.8 + s.vit * 16.2));
+  const atk = Math.round((10 + (state.gnomeLevel - 1) * 2.7 + s.atk * 3.6) * powerMult * 0.9);
+  const def = Math.round((1 + Math.floor((state.gnomeLevel - 1) * 0.54) + s.def * 1.8));
+  const spd = 1 + s.spd * 0.11;
   return { hpMax, atk, def, spd };
 }
 

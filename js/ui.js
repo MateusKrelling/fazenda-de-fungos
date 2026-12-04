@@ -306,10 +306,10 @@ function renderGnomeTab(state, now) {
   const canSmokeHeal = !state.dungeon.active && state.gnomeHp < stats.hpMax;
 
   const statList = [
-    { key: 'vit', name: 'Vitalidade', emoji: '❤️', val: `${stats.hpMax} HP`, bonus: '+18 HP' },
-    { key: 'atk', name: 'Potência do Cachimbo', emoji: '🚬', val: `${stats.atk} ATQ`, bonus: '+4 ATQ' },
+    { key: 'vit', name: 'Vitalidade', emoji: '❤️', val: `${stats.hpMax} HP`, bonus: '+16 HP' },
+    { key: 'atk', name: 'Potência do Cachimbo', emoji: '🚬', val: `${stats.atk} ATQ`, bonus: '+3 ATQ' },
     { key: 'def', name: 'Defesa de Musgo', emoji: '🛡️', val: `${stats.def} DEF`, bonus: '+2 DEF' },
-    { key: 'spd', name: 'Fôlego', emoji: '💨', val: `${stats.spd.toFixed(2)}x`, bonus: '+12% Vel.' }
+    { key: 'spd', name: 'Fôlego', emoji: '💨', val: `${stats.spd.toFixed(2)}x`, bonus: '+11% Vel.' }
   ];
 
   const statsHtml = statList
@@ -323,7 +323,7 @@ function renderGnomeTab(state, now) {
               <span class="item-emoji">${st.emoji}</span>
               <div>
                 <div class="item-name">${st.name} (Nv.${rank})</div>
-                <div class="item-sub">Atual: ${st.val} • Próx.: ${st.bonus}</div>
+                <div class="item-sub">Atual: ${st.val} • Próx.: ${st.bonus} • Custo: ${cost} 🪙 Ouro</div>
               </div>
             </div>
             <button class="btn btn-sm btn-gold" data-upgrade-stat="${st.key}" ${state.gold < cost ? 'disabled' : ''}>
@@ -378,9 +378,11 @@ function renderGnomeTab(state, now) {
     </div>
 
     <div class="section-header"><h2 class="section-title">Aprimorar Status</h2></div>
+    <p class="muted-text">Gasta apenas <strong>🪙 Ouro</strong> (não consome itens nem pontos de habilidade).</p>
     <div class="card-list">${statsHtml}</div>
 
     <div class="section-header"><h2 class="section-title">Habilidades do Cachimbo</h2></div>
+    <p class="muted-text">Gasta <strong>⭐ Pontos de Habilidade (PH)</strong> — você ganha +1 PH a cada nível subido no Poço.</p>
     <div class="card-list">${skillsHtml}</div>
   `;
 }
