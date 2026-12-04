@@ -45,7 +45,9 @@ export function createInitialState() {
     plots,
     orders: [],
     buffs: [], // { id, endsAt }
-    activeCraft: null, // { recipeId, startedAt, endsAt }
+    craftSlots: 2,
+    activeCrafts: [], // [{ id, recipeId, startedAt, endsAt }]
+    craftQueue: [], // [recipeId, ...]
     dungeon: {
       active: false,
       floorId: null,
@@ -83,8 +85,15 @@ export function loadState() {
       seeds: { ...base.seeds, ...(parsed.seeds || {}) },
       inventory: { ...(parsed.inventory || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
-      dungeon: { ...base.dungeon, ...(parsed.dungeon || {}) }
+      dungeon: { ...base.dungeon, ...(parsed.dungeon || {}) },
+      craftSlots: Math.min(10, Math.max(2, Number(parsed.craftSlots) || 2)),
+      activeCrafts: Array.isArray(parsed.activeCrafts) ? parsed.activeCrafts : [],
+      craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : []
     };
+    // Migração de save antigo com activeCraft único
+    if (parsed.activeCraft && merged.activeCrafts.length === 0) {
+      merged.activeCrafts.push({ id: `cr_${Date.now()}`, ...parsed.activeCraft });
+    }
     // Limpa pendingAction travado de sessão anterior
     merged.plots = (parsed.plots || base.plots).map((p, idx) => ({
       ...base.plots[idx],
@@ -220,4 +229,11 @@ export function addSeed(state, seedId, qty = 1) {
 
 export function getGnomeUpgradeCost(state) {
   return Math.round(55 * Math.pow(1.65, state.gnomeLevel - 1));
+}
+
+export const MAX_CRAFT_SLOTS = 10;
+
+export function getCraftSlotCost(state) {
+  const extra = Math.max(0, state.craftSlots - 2);
+  return Math.round(45 * Math.pow(1.5, extra));
 }

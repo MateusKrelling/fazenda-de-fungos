@@ -11,7 +11,9 @@ import {
   getPlotUnlockCost,
   hasIngredients,
   getActiveBuffMultipliers,
-  getGnomeUpgradeCost
+  getGnomeUpgradeCost,
+  MAX_CRAFT_SLOTS,
+  getCraftSlotCost
 } from './state.js';
 
 export function formatTime(sec) {
@@ -163,22 +165,46 @@ function renderCraftTab(state, now = Date.now()) {
     { id: 'pipe', label: '💨 Erva de Cachimbo' }
   ];
 
-  let activeCraftBlock = '';
-  if (state.activeCraft) {
-    const rec = RECIPES[state.activeCraft.recipeId];
-    const total = Math.max(1000, state.activeCraft.endsAt - state.activeCraft.startedAt);
-    const pct = Math.min(100, Math.round(((now - state.activeCraft.startedAt) / total) * 100));
-    const remSec = Math.max(0, (state.activeCraft.endsAt - now) / 1000);
-    activeCraftBlock = `
-      <div class="item-card">
-        <div class="item-card-top">
-          <div class="item-name">🔥 Preparando: ${rec?.emoji || '⚗️'} ${rec?.name || ''}</div>
-          <span class="tag tag-moss">${formatTime(remSec)}</span>
+  const slotCost = getCraftSlotCost(state);
+  const canExpand = state.craftSlots < MAX_CRAFT_SLOTS;
+
+  const activeSlotsHtml =
+    state.activeCrafts.length === 0
+      ? '<p class="muted-text">Nenhum preparo ativo no momento. Escolha uma receita abaixo.</p>'
+      : state.activeCrafts
+          .map((job) => {
+            const rec = RECIPES[job.recipeId];
+            const total = Math.max(1000, job.endsAt - job.startedAt);
+            const pct = Math.min(100, Math.round(((now - job.startedAt) / total) * 100));
+            const remSec = Math.max(0, (job.endsAt - now) / 1000);
+            return `
+              <div class="item-card">
+                <div class="item-card-top">
+                  <div class="item-name">🔥 ${rec?.emoji || '⚗️'} ${rec?.name || ''}</div>
+                  <span class="tag tag-moss">${formatTime(remSec)}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+              </div>
+            `;
+          })
+          .join('');
+
+  const queueHtml =
+    state.craftQueue.length > 0
+      ? `
+        <div class="item-card">
+          <div class="item-name">📋 Fila de espera (${state.craftQueue.length})</div>
+          <div class="ingredients-row">
+            ${state.craftQueue
+              .map((rid, i) => {
+                const rec = RECIPES[rid];
+                return `<span class="ing-pill">#${i + 1} ${rec?.emoji || ''} ${rec?.name || rid}</span>`;
+              })
+              .join('')}
+          </div>
         </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-      </div>
-    `;
-  }
+      `
+      : '';
 
   const recipes = Object.values(RECIPES).filter(
     (r) => state.craftFilter === 'all' || r.category === state.craftFilter
@@ -186,7 +212,7 @@ function renderCraftTab(state, now = Date.now()) {
 
   const cards = recipes
     .map((r) => {
-      const canCraft = hasIngredients(state, r.ingredients) && !state.activeCraft;
+      const canCraft = hasIngredients(state, r.ingredients);
       const owned = state.inventory[r.id] || 0;
       const ingHtml = Object.entries(r.ingredients)
         .map(([id, qty]) => {
@@ -219,7 +245,7 @@ function renderCraftTab(state, now = Date.now()) {
             <div style="display:flex;gap:6px;">
               ${useBtn}
               <button class="btn btn-sm btn-primary" data-craft="${r.id}" ${canCraft ? '' : 'disabled'}>
-                ⚗️ Preparar
+                ${state.activeCrafts.length >= state.craftSlots ? '📋 Enfileirar' : '⚗️ Preparar'}
               </button>
             </div>
           </div>
@@ -230,9 +256,14 @@ function renderCraftTab(state, now = Date.now()) {
 
   return `
     <div class="section-header">
-      <h2 class="section-title">Alquimia, Chás & Cachimbo</h2>
+      <h2 class="section-title">Espaços: ${state.activeCrafts.length}/${state.craftSlots} (máx. ${MAX_CRAFT_SLOTS})</h2>
+      ${
+        canExpand
+          ? `<button class="btn btn-sm btn-gold" id="btn-expand-craft-slot" ${state.gold < slotCost ? 'disabled' : ''}>➕ +1 Espaço (${slotCost} 🪙)</button>`
+          : '<span class="tag tag-moss">Máximo</span>'
+      }
     </div>
-    ${activeCraftBlock}
+    <div class="card-list">${activeSlotsHtml}${queueHtml}</div>
     <div class="filter-row">
       ${filters
         .map(
@@ -246,6 +277,7 @@ function renderCraftTab(state, now = Date.now()) {
 }
 
 function bindCraftEvents(body, actions) {
+  body.querySelector('#btn-expand-craft-slot')?.addEventListener('click', actions.upgradeCraftSlot);
   body.querySelectorAll('[data-craft-filter]').forEach((btn) => {
     btn.addEventListener('click', () => actions.setCraftFilter(btn.dataset.craftFilter));
   });

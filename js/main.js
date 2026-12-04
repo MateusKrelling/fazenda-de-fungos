@@ -13,7 +13,9 @@ import {
   consumeIngredients,
   addItem,
   addSeed,
-  getGnomeUpgradeCost
+  getGnomeUpgradeCost,
+  MAX_CRAFT_SLOTS,
+  getCraftSlotCost
 } from './state.js';
 import { ForestWorld, STATIONS, getPlotRects } from './world.js';
 import { renderHud, renderQuickSeeds, renderPanel, showToast } from './ui.js';
@@ -165,31 +167,43 @@ function queueHarvest(plotIndex) {
   });
 }
 
+function promoteCraftQueue(now = Date.now()) {
+  while (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
+    const nextRecipeId = state.craftQueue.shift();
+    const rec = RECIPES[nextRecipeId];
+    if (!rec) continue;
+    state.activeCrafts.push({
+      id: `cr_${now}_${Math.floor(Math.random() * 10000)}`,
+      recipeId: rec.id,
+      startedAt: now,
+      endsAt: now + rec.craftSeconds * 1000
+    });
+  }
+}
+
 function queueCraft(recipeId) {
   const recipe = RECIPES[recipeId];
   if (!recipe || !hasIngredients(state, recipe.ingredients)) return;
-  if (state.activeCraft) {
-    showToast('O caldeirão já está preparando uma receita! Aguarde terminar.');
-    return;
-  }
 
   consumeIngredients(state, recipe.ingredients);
-  showToast(`Gnomo foi colocar ${recipe.name} no caldeirão!`);
+  const willQueue = state.activeCrafts.length >= state.craftSlots;
+  showToast(
+    willQueue
+      ? `${recipe.name} adicionado à fila da alquimia!`
+      : `Gnomo foi colocar ${recipe.name} no caldeirão!`
+  );
 
   world.enqueueTask({
     type: 'craft',
     x: STATIONS.alchemy.x + 26,
     y: STATIONS.alchemy.y + 10,
-    duration: 1.1,
+    duration: 0.9,
     movingLabel: 'Indo à Alquimia',
-    workingLabel: `Iniciando ${recipe.emoji}`,
+    workingLabel: `Organizando ${recipe.emoji}`,
     onComplete: () => {
       const now = Date.now();
-      state.activeCraft = {
-        recipeId: recipe.id,
-        startedAt: now,
-        endsAt: now + recipe.craftSeconds * 1000
-      };
+      state.craftQueue.push(recipe.id);
+      promoteCraftQueue(now);
       world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 10);
       saveState(state);
       refreshUI();
@@ -200,17 +214,32 @@ function queueCraft(recipeId) {
 }
 
 function updateCraft(now) {
-  if (!state.activeCraft) return;
-  if (now >= state.activeCraft.endsAt) {
-    const recipe = RECIPES[state.activeCraft.recipeId];
-    state.activeCraft = null;
-    if (recipe) {
-      addItem(state, recipe.id, 1);
-      state.stats.crafted += 1;
-      world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 16);
-      world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
-      showToast(`Preparo concluído: ${recipe.emoji} ${recipe.name}!`);
+  let changed = false;
+  const remaining = [];
+
+  for (const job of state.activeCrafts) {
+    if (now >= job.endsAt) {
+      changed = true;
+      const recipe = RECIPES[job.recipeId];
+      if (recipe) {
+        addItem(state, recipe.id, 1);
+        state.stats.crafted += 1;
+        world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 14);
+        world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
+        showToast(`Preparo concluído: ${recipe.emoji} ${recipe.name}!`);
+      }
+    } else {
+      remaining.push(job);
     }
+  }
+
+  if (changed) {
+    state.activeCrafts = remaining;
+    promoteCraftQueue(now);
+    saveState(state);
+    refreshUI();
+  } else if (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
+    promoteCraftQueue(now);
     saveState(state);
     refreshUI();
   }
@@ -377,6 +406,17 @@ const actions = {
     refreshUI();
   },
   queueCraft,
+  upgradeCraftSlot: () => {
+    if (state.craftSlots >= MAX_CRAFT_SLOTS) return;
+    const cost = getCraftSlotCost(state);
+    if (state.gold < cost) return;
+    state.gold -= cost;
+    state.craftSlots += 1;
+    promoteCraftQueue(Date.now());
+    showToast(`Bancada expandida para ${state.craftSlots} espaços de preparo!`);
+    saveState(state);
+    refreshUI();
+  },
   useCraftedBuff,
   startDungeon,
   upgradeGnome: () => {
