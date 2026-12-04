@@ -508,7 +508,7 @@ function renderPetsTab(state, now) {
               const remSec = Math.max(0, (egg.endsAt - now) / 1000);
               const rightPart = ready
                 ? html`<button class="btn btn-sm btn-primary" data-action="hatch-egg" data-arg="${egg.id}">🐣 Chocar!</button>`
-                : raw(`<span class="tag tag-moss" data-live-countdown="${egg.endsAt}" data-live-prefix="⏳ ">⏳ ${escapeHtml(formatTime(remSec))}</span>`);
+                : `<span class="tag tag-moss" data-live-countdown="${egg.endsAt}" data-live-prefix="⏳ ">⏳ ${escapeHtml(formatTime(remSec))}</span>`;
               return html`
                 <div class="item-card">
                   <div class="item-card-top">

@@ -17,6 +17,7 @@ class RawHtml {
 }
 
 export function raw(value) {
+  if (value instanceof RawHtml) return value;
   return new RawHtml(value);
 }
 
