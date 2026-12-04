@@ -1,0 +1,21 @@
+{
+  "gold": 90,
+  "seeds": {
+    "brilho": 7,
+    "musgo": 1,
+    "rubro": 2,
+    "lunar": 1,
+    "dourado": 0,
+    "sombra": 0
+  },
+  "inventory": {
+    "brilho": 2,
+    "musgo": 1
+  },
+  "stats": {
+    "harvested": 2,
+    "crafted": 0,
+    "ordersDone": 0,
+    "dungeonWins": 0
+  }
+}

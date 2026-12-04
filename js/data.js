@@ -9,8 +9,6 @@ export const MUSHROOMS = {
     growSeconds: 180,
     seedPrice: 8,
     sellPrice: 14,
-    yieldMin: 2,
-    yieldMax: 3,
     shopAvailable: true,
     rarity: 'Comum',
     desc: 'Cresce rápido sob a sombra das samambaias.'
@@ -25,8 +23,6 @@ export const MUSHROOMS = {
     growSeconds: 300,
     seedPrice: 16,
     sellPrice: 26,
-    yieldMin: 2,
-    yieldMax: 3,
     shopAvailable: true,
     rarity: 'Comum',
     desc: 'Aromático e macio, base perfeita para chás e fumo.'
@@ -41,8 +37,6 @@ export const MUSHROOMS = {
     growSeconds: 600,
     seedPrice: 28,
     sellPrice: 46,
-    yieldMin: 2,
-    yieldMax: 4,
     shopAvailable: true,
     rarity: 'Incomum',
     desc: 'Quente ao toque, muito procurado por alquimistas.'
@@ -57,8 +51,6 @@ export const MUSHROOMS = {
     growSeconds: 900,
     seedPrice: 55,
     sellPrice: 82,
-    yieldMin: 2,
-    yieldMax: 3,
     shopAvailable: false,
     rarity: 'Raro (Poço)',
     desc: 'Sementes encontradas no Poço. Brilha com luz azulada.'
@@ -73,8 +65,6 @@ export const MUSHROOMS = {
     growSeconds: 1200,
     seedPrice: 90,
     sellPrice: 135,
-    yieldMin: 2,
-    yieldMax: 4,
     shopAvailable: false,
     rarity: 'Raro (Poço)',
     desc: 'Solta pólen dourado valorizado no mercado externo.'
@@ -89,8 +79,6 @@ export const MUSHROOMS = {
     growSeconds: 1800,
     seedPrice: 140,
     sellPrice: 210,
-    yieldMin: 2,
-    yieldMax: 3,
     shopAvailable: false,
     rarity: 'Épico (Poço)',
     desc: 'Nascido nas profundezas do poço. Essencial para elixires.'
@@ -457,10 +445,10 @@ export const PET_SPECIES = [
   { name: 'Dragão-Fúngico', emoji: '🐉' }
 ];
 
-export function rollPetEgg() {
+export function rollPetEgg(rng = Math.random) {
   const ranks = Object.values(PET_RANKS);
   const total = ranks.reduce((sum, r) => sum + r.weight, 0);
-  let r = Math.random() * total;
+  let r = rng() * total;
   let chosen = ranks[0];
   for (const item of ranks) {
     r -= item.weight;
@@ -469,62 +457,15 @@ export function rollPetEgg() {
       break;
     }
   }
-  const species = PET_SPECIES[Math.floor(Math.random() * PET_SPECIES.length)];
+  const species = PET_SPECIES[Math.floor(rng() * PET_SPECIES.length)];
   return {
-    id: `egg_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    id: `egg_${Date.now()}_${Math.floor(rng() * 10000)}`,
     rank: chosen.rank,
     hatchSeconds: chosen.hatchSeconds,
     speciesName: species.name,
     emoji: species.emoji
   };
 }
-
-export const DUNGEON_FLOORS = [
-  {
-    id: 'borda',
-    name: 'Borda do Poço',
-    depth: '15m',
-    recommendedPower: 10,
-    durationSec: 12,
-    enemy: { name: 'Sombra Rastejante', emoji: '🕷️', hp: 36, atk: 5 },
-    goldRange: [18, 34],
-    lootTable: [
-      { type: 'loot', id: 'orvalho_sombrio', chance: 0.75, qty: 1 },
-      { type: 'seed', id: 'lunar', chance: 0.45, qty: 1 },
-      { type: 'seed', id: 'rubro', chance: 0.5, qty: 1 }
-    ]
-  },
-  {
-    id: 'caverna',
-    name: 'Caverna Úmida',
-    depth: '45m',
-    recommendedPower: 18,
-    durationSec: 18,
-    enemy: { name: 'Morcego de Esporo', emoji: '🦇', hp: 68, atk: 9 },
-    goldRange: [42, 75],
-    lootTable: [
-      { type: 'loot', id: 'orvalho_sombrio', chance: 0.65, qty: 2 },
-      { type: 'loot', id: 'cristal_raiz', chance: 0.6, qty: 1 },
-      { type: 'seed', id: 'lunar', chance: 0.5, qty: 1 },
-      { type: 'seed', id: 'dourado', chance: 0.42, qty: 1 }
-    ]
-  },
-  {
-    id: 'abismo',
-    name: 'Abismo das Raízes',
-    depth: '90m',
-    recommendedPower: 30,
-    durationSec: 24,
-    enemy: { name: 'Espectro das Sombras', emoji: '👻', hp: 115, atk: 14 },
-    goldRange: [95, 160],
-    lootTable: [
-      { type: 'loot', id: 'cristal_raiz', chance: 0.7, qty: 2 },
-      { type: 'loot', id: 'po_espectro', chance: 0.65, qty: 1 },
-      { type: 'seed', id: 'dourado', chance: 0.45, qty: 1 },
-      { type: 'seed', id: 'sombra', chance: 0.48, qty: 1 }
-    ]
-  }
-];
 
 export const BUFF_DEFS = {
   fast_grow: {

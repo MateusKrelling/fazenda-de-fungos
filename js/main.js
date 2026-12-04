@@ -2,6 +2,8 @@ import { MUSHROOMS, RECIPES, GNOME_SKILLS, INCUBATOR_COST, INCUBATOR_SLOTS, BUFF
 import {
   loadState,
   saveState,
+  serializeState,
+  parseAndValidateSaveJson,
   resetSavedState,
   createInitialState,
   getActiveBuffMultipliers,
@@ -18,14 +20,44 @@ import {
   MAX_CRAFT_SLOTS,
   getCraftSlotCost
 } from './state.js';
+import {
+  SAVE_INTERVAL_MS,
+  UI_TICK_MS,
+  PIPE_HEAL_RATIO,
+  HARVEST_YIELD
+} from './config.js';
 import { ForestWorld, STATIONS, getPlotRects } from './world.js';
 import { DungeonController } from './dungeon.js';
 import { MortarController } from './mortar.js';
-import { renderHud, renderQuickSeeds, renderPanel, showToast } from './ui.js';
+import {
+  initPanelDelegation,
+  renderHud,
+  renderQuickSeeds,
+  renderPanel,
+  updatePanelLive,
+  showToast
+} from './ui.js';
 
-let state = loadState();
-const plotRects = getPlotRects();
+// Referências DOM no topo do módulo
 const canvas = document.getElementById('world-canvas');
+const menuDrawer = document.getElementById('menu-drawer');
+const drawerTitle = document.getElementById('drawer-title');
+const settingsModal = document.getElementById('settings-modal');
+const confirmModal = document.getElementById('confirm-modal');
+const confirmTitle = document.getElementById('confirm-title');
+const confirmMessage = document.getElementById('confirm-message');
+const confirmExportBtn = document.getElementById('btn-confirm-export');
+const confirmOkBtn = document.getElementById('btn-confirm-ok');
+const confirmCancelBtn = document.getElementById('btn-confirm-cancel');
+const importInput = document.getElementById('input-import-save');
+
+let pendingConfirmAction = null;
+const startupNotices = [];
+let state = loadState({
+  onNotice: (msg) => startupNotices.push(msg)
+});
+
+const plotRects = getPlotRects();
 
 const MENU_TITLES = {
   farm: '🌱 Canteiros da Clareira',
@@ -38,6 +70,38 @@ const MENU_TITLES = {
 };
 
 let openMenu = null;
+
+function persistState() {
+  return saveState(state, (errMsg) => showToast(errMsg));
+}
+
+function exportSaveFile() {
+  const json = serializeState(state);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `bosque-dos-esporos-save-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('📤 Save exportado!');
+}
+
+function openConfirmDialog({ title, message, showExport = false, onConfirm }) {
+  confirmTitle.textContent = title;
+  confirmMessage.textContent = message;
+  confirmExportBtn.classList.toggle('hidden', !showExport);
+  pendingConfirmAction = onConfirm;
+  confirmModal.classList.remove('hidden');
+}
+
+function closeConfirmDialog() {
+  pendingConfirmAction = null;
+  confirmModal.classList.add('hidden');
+}
 
 const world = new ForestWorld(canvas, state, {
   onPlotClick: (index) => handlePlotClick(index),
@@ -55,21 +119,19 @@ const mortarCtrl = new MortarController((recipeId) => {
 
 function setOpenMenu(menu) {
   openMenu = menu;
-  const drawer = document.getElementById('menu-drawer');
-  const titleEl = document.getElementById('drawer-title');
 
   document.querySelectorAll('.dock-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.menu === openMenu);
   });
 
   if (!openMenu) {
-    drawer.classList.add('hidden');
+    menuDrawer.classList.add('hidden');
     return;
   }
 
   state.activeTab = openMenu;
-  titleEl.textContent = MENU_TITLES[openMenu] || 'Menu';
-  drawer.classList.remove('hidden');
+  drawerTitle.textContent = MENU_TITLES[openMenu] || 'Menu';
+  menuDrawer.classList.remove('hidden');
   refreshUI();
 }
 
@@ -81,7 +143,6 @@ function handlePlotClick(index) {
   const plot = state.plots[index];
   if (!plot) return;
 
-  // Desbloquear canteiro
   if (!plot.unlocked) {
     const cost = getPlotUnlockCost(index);
     if (state.gold < cost) {
@@ -94,18 +155,16 @@ function handlePlotClick(index) {
     world.spawnBurst(rect.cx, rect.cy, '#e0b354', 14);
     world.spawnFloatingText(rect.cx, rect.cy - 10, 'Novo canteiro!', '#f5df9c');
     showToast(`Canteiro #${index + 1} desbloqueado!`);
-    saveState(state);
+    persistState();
     refreshUI();
     return;
   }
 
-  // Colher se estiver maduro
   if (isPlotReady(plot)) {
     queueHarvest(index);
     return;
   }
 
-  // Plantar se estiver vazio
   if (!plot.mushroomId && !plot.pendingAction) {
     queuePlant(index, state.selectedSeed);
   }
@@ -141,7 +200,7 @@ function queuePlant(plotIndex, seedId) {
       plot.pendingAction = null;
       world.spawnBurst(rect.cx, rect.cy, '#a8845c', 8);
       world.spawnFloatingText(rect.cx, rect.cy - 12, `🌱 ${m.name}`, '#d9f5d0');
-      saveState(state);
+      persistState();
       refreshUI();
     }
   });
@@ -165,17 +224,16 @@ function queueHarvest(plotIndex) {
     movingLabel: `Indo colher ${m.emoji}`,
     workingLabel: `Colhendo ${m.emoji}`,
     onComplete: () => {
-      const qty = 2; // Cada fungo plantado gera exatamente 2 fungos ao colher
-      addItem(state, m.id, qty);
-      state.stats.harvested += qty;
+      addItem(state, m.id, HARVEST_YIELD);
+      state.stats.harvested += HARVEST_YIELD;
       plot.mushroomId = null;
       plot.plantedAt = null;
       plot.readyAt = null;
       plot.pendingAction = null;
 
       world.spawnBurst(rect.cx, rect.cy, m.capColor, 12);
-      world.spawnFloatingText(rect.cx, rect.cy - 14, `+${qty} ${m.emoji}`, '#fff2bd');
-      saveState(state);
+      world.spawnFloatingText(rect.cx, rect.cy - 14, `+${HARVEST_YIELD} ${m.emoji}`, '#fff2bd');
+      persistState();
       refreshUI();
     }
   });
@@ -225,7 +283,7 @@ function commitCraftAfterMortar(recipeId) {
       state.craftQueue.push(recipe.id);
       promoteCraftQueue(now);
       world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 10);
-      saveState(state);
+      persistState();
       refreshUI();
     }
   });
@@ -256,11 +314,11 @@ function updateCraft(now) {
   if (changed) {
     state.activeCrafts = remaining;
     promoteCraftQueue(now);
-    saveState(state);
+    persistState();
     refreshUI();
   } else if (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
     promoteCraftQueue(now);
-    saveState(state);
+    persistState();
     refreshUI();
   }
 }
@@ -273,87 +331,8 @@ function useCraftedBuff(recipeId) {
   addBuff(state, recipe.usableBuff);
   const buff = BUFF_DEFS[recipe.usableBuff];
   showToast(`Buff ativado: ${buff.emoji} ${buff.name} (${buff.desc})!`);
-  saveState(state);
+  persistState();
   refreshUI();
-}
-
-function startDungeon(floorId) {
-  if (state.dungeon.active) return;
-  const floor = DUNGEON_FLOORS.find((f) => f.id === floorId);
-  if (!floor) return;
-
-  const now = Date.now();
-  state.dungeon.active = true;
-  state.dungeon.floorId = floor.id;
-  state.dungeon.startedAt = now;
-  state.dungeon.endsAt = now + floor.durationSec * 1000;
-  state.dungeon.enemyHp = floor.enemy.hp;
-  state.dungeon.enemyHpMax = floor.enemy.hp;
-  state.dungeon.log.push(`Gnomo desceu para ${floor.name} enfrentando ${floor.enemy.name}!`);
-
-  showToast(`Gnomo partiu para o Poço (${floor.name})!`);
-  saveState(state);
-  refreshUI();
-}
-
-function updateDungeon(now) {
-  if (!state.dungeon.active) return;
-  const floor = DUNGEON_FLOORS.find((f) => f.id === state.dungeon.floorId);
-  if (!floor) {
-    state.dungeon.active = false;
-    return;
-  }
-
-  const total = Math.max(1000, state.dungeon.endsAt - state.dungeon.startedAt);
-  const progress = Math.min(1, (now - state.dungeon.startedAt) / total);
-  state.dungeon.enemyHp = Math.max(0, floor.enemy.hp * (1 - progress));
-
-  if (now >= state.dungeon.endsAt) {
-    const { powerMult, goldMult } = getActiveBuffMultipliers(state, now);
-    const power = state.gnomePower * powerMult;
-    const winChance = Math.min(0.96, Math.max(0.45, 0.55 + (power - floor.recommendedPower) * 0.03));
-    const won = Math.random() <= winChance;
-
-    state.dungeon.active = false;
-    state.dungeon.floorId = null;
-
-    if (won) {
-      state.stats.dungeonWins += 1;
-      const baseGold =
-        floor.goldRange[0] + Math.floor(Math.random() * (floor.goldRange[1] - floor.goldRange[0] + 1));
-      const goldWon = Math.round(baseGold * goldMult);
-      state.gold += goldWon;
-
-      const drops = [];
-      for (const entry of floor.lootTable) {
-        if (Math.random() <= entry.chance) {
-          if (entry.type === 'seed') {
-            addSeed(state, entry.id, entry.qty);
-            drops.push(`+${entry.qty} 🌱 ${MUSHROOMS[entry.id].name}`);
-          } else {
-            addItem(state, entry.id, entry.qty);
-            drops.push(`+${entry.qty} ${getItemMeta(entry.id).emoji} ${getItemMeta(entry.id).name}`);
-          }
-        }
-      }
-
-      const dropStr = drops.length ? ` e encontrou ${drops.join(', ')}` : '';
-      state.dungeon.log.push(`Vitória em ${floor.name}! +${goldWon} ouro${dropStr}.`);
-      world.spawnBurst(STATIONS.well.x, STATIONS.well.y - 15, '#e0b354', 16);
-      world.spawnFloatingText(STATIONS.well.x, STATIONS.well.y - 34, `+${goldWon} 🪙`, '#ffe58f');
-      showToast(`Vitória no Poço! +${goldWon} ouro${dropStr}`);
-    } else {
-      const consolation = Math.round(floor.goldRange[0] * 0.4);
-      state.gold += consolation;
-      state.dungeon.log.push(
-        `O gnomo recuou de ${floor.name} com ${consolation} ouro. Treine mais o gnomo!`
-      );
-      showToast(`Gnomo recuou do Poço, mas trouxe ${consolation} ouro.`);
-    }
-
-    saveState(state);
-    refreshUI();
-  }
 }
 
 function deliverOrder(orderId) {
@@ -362,9 +341,11 @@ function deliverOrder(orderId) {
   const ord = state.orders[idx];
   if ((state.inventory[ord.itemId] || 0) < ord.qty) return;
 
+  // Bug 1: gera o próximo pedido ANTES de debitar o inventário para nunca deixar estado pela metade
+  const nextOrder = generateOrder(state);
+
   state.inventory[ord.itemId] -= ord.qty;
-  state.orders.splice(idx, 1);
-  state.orders.push(generateOrder(state));
+  state.orders.splice(idx, 1, nextOrder);
 
   world.enqueueTask({
     type: 'order',
@@ -386,13 +367,13 @@ function deliverOrder(orderId) {
         extraMsg = ` + Buff ${b.name}!`;
       } else if (ord.bonus?.type === 'seed') {
         addSeed(state, ord.bonus.id, ord.bonus.qty);
-        extraMsg = ` + Semente de ${MUSHROOMS[ord.bonus.id].name}!`;
+        extraMsg = ` + ${MUSHROOMS[ord.bonus.id].name}!`;
       }
 
       world.spawnBurst(STATIONS.market.x, STATIONS.market.y - 10, '#e0b354', 14);
       world.spawnFloatingText(STATIONS.market.x, STATIONS.market.y - 26, `+${rewardGold} 🪙`, '#ffe58f');
       showToast(`Pedido de ${ord.creature.name} entregue! +${rewardGold} ouro${extraMsg}`);
-      saveState(state);
+      persistState();
       refreshUI();
     }
   });
@@ -404,7 +385,7 @@ const actions = {
   onPlotClick: handlePlotClick,
   toggleAutoHarvest: () => {
     state.autoHarvest = !state.autoHarvest;
-    saveState(state);
+    persistState();
     refreshUI();
   },
   plantAllEmpty: () => {
@@ -434,7 +415,7 @@ const actions = {
     state.craftSlots += 1;
     promoteCraftQueue(Date.now());
     showToast(`Bancada expandida para ${state.craftSlots} espaços de preparo!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   useCraftedBuff,
@@ -446,12 +427,12 @@ const actions = {
     if (state.dungeon.active) return;
     const { hpMax } = getGnomeDerivedStats(state);
     if (state.gnomeHp >= hpMax) return;
-    const healAmt = Math.round(hpMax * 0.405);
+    const healAmt = Math.round(hpMax * PIPE_HEAL_RATIO);
     state.gnomeHp = Math.min(hpMax, state.gnomeHp + healAmt);
     world.spawnBurst(world.gnome.x, world.gnome.y - 14, '#c8f0e2', 12);
     world.spawnFloatingText(world.gnome.x, world.gnome.y - 28, `🚬 +${healAmt} HP`, '#9df5b6');
     showToast(`O gnomo fumou seu cachimbo e recuperou +${healAmt} HP!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   upgradeGnomeStat: (statKey) => {
@@ -462,8 +443,8 @@ const actions = {
     state.gnomeStats[statKey] = rank + 1;
     const { hpMax } = getGnomeDerivedStats(state);
     state.gnomeHpMax = hpMax;
-    if (statKey === 'vit') state.gnomeHp = Math.min(hpMax, state.gnomeHp + 18);
-    saveState(state);
+    if (statKey === 'vit') state.gnomeHp = Math.min(hpMax, state.gnomeHp + 16);
+    persistState();
     refreshUI();
   },
   upgradeGnomeSkill: (skillId) => {
@@ -474,7 +455,7 @@ const actions = {
     state.skillPoints -= 1;
     state.gnomeSkills[skillId] = cur + 1;
     showToast(`Habilidade ${sk.emoji} ${sk.name} aprimorada para Nível ${cur + 1}!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   buyIncubator: () => {
@@ -482,7 +463,7 @@ const actions = {
     state.gold -= INCUBATOR_COST;
     state.incubatorOwned = true;
     showToast('🥚 Incubadora comprada! Agora você pode chocar até 2 ovos por vez.');
-    saveState(state);
+    persistState();
     refreshUI();
   },
   incubateEgg: (eggId) => {
@@ -497,7 +478,7 @@ const actions = {
       endsAt: now + egg.hatchSeconds * 1000
     });
     showToast(`🥚 Ovo Rank ${egg.rank} colocado na incubadora!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   hatchEgg: (eggId) => {
@@ -515,7 +496,7 @@ const actions = {
     state.pets.push(pet);
     if (!state.equippedPetId) state.equippedPetId = pet.id;
     showToast(`🐣 Nasceu ${pet.emoji} ${pet.speciesName} (Rank ${pet.rank})!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   equipPet: (petId) => {
@@ -523,7 +504,7 @@ const actions = {
     const { hpMax } = getGnomeDerivedStats(state);
     state.gnomeHpMax = hpMax;
     state.gnomeHp = Math.min(state.gnomeHp, hpMax);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   deliverOrder,
@@ -531,7 +512,7 @@ const actions = {
     const idx = state.orders.findIndex((o) => o.id === orderId);
     if (idx !== -1) {
       state.orders[idx] = generateOrder(state);
-      saveState(state);
+      persistState();
       refreshUI();
     }
   },
@@ -540,7 +521,7 @@ const actions = {
     if (!m || state.gold < m.seedPrice) return;
     state.gold -= m.seedPrice;
     addSeed(state, seedId, 1);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   buyRecipe: (recipeId) => {
@@ -551,7 +532,7 @@ const actions = {
     state.gold -= rec.recipePrice;
     state.unlockedRecipes.push(recipeId);
     showToast(`📜 Receita desbloqueada: ${rec.emoji} ${rec.name}!`);
-    saveState(state);
+    persistState();
     refreshUI();
   },
   sellItem: (itemId, mode) => {
@@ -564,7 +545,7 @@ const actions = {
     state.inventory[itemId] -= qty;
     state.gold += earned;
     world.spawnFloatingText(STATIONS.market.x, STATIONS.market.y - 20, `+${earned} 🪙`, '#ffe58f');
-    saveState(state);
+    persistState();
     refreshUI();
   }
 };
@@ -581,7 +562,9 @@ function refreshUI() {
   }
 }
 
-// Eventos do dock de menus com toggle e controles de câmera
+initPanelDelegation(actions);
+
+// Eventos do dock, câmera e modais
 document.querySelectorAll('.dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => toggleMenu(btn.dataset.menu));
 });
@@ -595,10 +578,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     setOpenMenu(null);
     settingsModal.classList.add('hidden');
+    closeConfirmDialog();
   }
 });
 
-const settingsModal = document.getElementById('settings-modal');
 document.getElementById('btn-save-reset').addEventListener('click', () => {
   settingsModal.classList.remove('hidden');
 });
@@ -606,21 +589,80 @@ document.getElementById('btn-close-settings').addEventListener('click', () => {
   settingsModal.classList.add('hidden');
 });
 document.getElementById('btn-manual-save').addEventListener('click', () => {
-  saveState(state);
-  showToast('Progresso salvo!');
+  if (persistState()) showToast('Progresso salvo!');
   settingsModal.classList.add('hidden');
 });
+document.getElementById('btn-export-save').addEventListener('click', () => {
+  exportSaveFile();
+});
+document.getElementById('btn-import-save').addEventListener('click', () => {
+  importInput.value = '';
+  importInput.click();
+});
+importInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const res = parseAndValidateSaveJson(text);
+    if (!res.ok) {
+      showToast(`❌ Arquivo de save inválido: ${res.error}`);
+      return;
+    }
+    settingsModal.classList.add('hidden');
+    openConfirmDialog({
+      title: '📥 Importar save',
+      message: 'Isso vai substituir o progresso atual da sua fazenda pelo arquivo selecionado. Deseja continuar?',
+      showExport: true,
+      onConfirm: () => {
+        state = res.state;
+        world.state = state;
+        dungeonCtrl.state = state;
+        world.taskQueue = [];
+        world.currentTask = null;
+        persistState();
+        showToast('✅ Save importado com sucesso!');
+        refreshUI();
+      }
+    });
+  } catch {
+    showToast('❌ Não foi possível ler o arquivo selecionado.');
+  }
+});
+
 document.getElementById('btn-reset-game').addEventListener('click', () => {
-  resetSavedState();
-  state = createInitialState();
-  world.state = state;
-  dungeonCtrl.state = state;
-  world.taskQueue = [];
-  world.currentTask = null;
   settingsModal.classList.add('hidden');
-  showToast('Fazenda reiniciada!');
-  refreshUI();
+  openConfirmDialog({
+    title: '🗑️ Reiniciar fazenda',
+    message: 'Todo o seu progresso (canteiros, ouro, receitas, gnomo e pets) será apagado permanentemente. Deseja continuar?',
+    showExport: true,
+    onConfirm: () => {
+      resetSavedState();
+      state = createInitialState();
+      world.state = state;
+      dungeonCtrl.state = state;
+      world.taskQueue = [];
+      world.currentTask = null;
+      showToast('Fazenda reiniciada!');
+      refreshUI();
+    }
+  });
 });
+
+confirmExportBtn.addEventListener('click', () => exportSaveFile());
+confirmCancelBtn.addEventListener('click', closeConfirmDialog);
+document.getElementById('btn-close-confirm').addEventListener('click', closeConfirmDialog);
+confirmOkBtn.addEventListener('click', () => {
+  const fn = pendingConfirmAction;
+  closeConfirmDialog();
+  if (fn) fn();
+});
+
+// Salva ao ocultar aba ou sair da página (Bug 3)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persistState();
+});
+window.addEventListener('pagehide', () => persistState());
 
 // Loop de animação (60fps) + tick de jogo (500ms)
 let lastFrame = performance.now();
@@ -642,7 +684,6 @@ setInterval(() => {
   const now = Date.now();
   updateCraft(now);
 
-  // Auto-colheita opcional
   if (state.autoHarvest && !state.dungeon.active) {
     for (const p of state.plots) {
       if (isPlotReady(p, now) && p.pendingAction !== 'harvest') {
@@ -652,12 +693,16 @@ setInterval(() => {
   }
 
   renderHud(state, world, now);
-  if (openMenu && (openMenu === 'farm' || openMenu === 'dungeon' || openMenu === 'craft' || openMenu === 'gnome' || openMenu === 'pets')) {
-    renderPanel(state, actions, now);
+  if (openMenu) {
+    const needsFullRender = updatePanelLive(state, now);
+    if (needsFullRender) {
+      renderPanel(state, actions, now);
+    }
   }
-}, 500);
+}, UI_TICK_MS);
 
-setInterval(() => saveState(state), 15000);
+setInterval(() => persistState(), SAVE_INTERVAL_MS);
 
 refreshUI();
+for (const msg of startupNotices) showToast(msg);
 requestAnimationFrame(frame);

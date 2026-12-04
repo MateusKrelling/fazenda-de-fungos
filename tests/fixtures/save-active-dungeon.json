@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 2,
+  "gold": 100,
+  "gnomeLevel": 2,
+  "gnomeHp": 50,
+  "inventory": {
+    "brilho": 3
+  },
+  "dungeon": {
+    "active": true,
+    "floor": 6,
+    "maxFloorReached": 5,
+    "enemy": { "name": "Morcego Sombrio", "hp": 20 },
+    "lootGold": 85,
+    "lootXp": 120,
+    "lootItems": { "orvalho_sombrio": 3 },
+    "lootSeeds": { "lunar": 5 },
+    "log": ["Descendo..."]
+  }
+}

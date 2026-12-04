@@ -1,5 +1,22 @@
 import { DUNGEON_ENEMIES, MUSHROOMS, RECIPES, getItemMeta, rollPetEgg } from './data.js';
-import { getGnomeDerivedStats, grantGnomeXp, addItem, addSeed, saveState } from './state.js';
+import { getGnomeDerivedStats, grantGnomeXp, settleExpedition, saveState } from './state.js';
+import {
+  DEATH_LOOT_KEEP_RATIO,
+  RESCUE_LOOT_KEEP_RATIO,
+  DEATH_HP_RECOVERY_RATIO,
+  AUTO_POTION_HP_THRESHOLD,
+  SMALL_POTION_HEAL_RATIO,
+  CHEST_EVERY_N_FLOORS,
+  BOSS_EVERY_N_FLOORS,
+  CHEST_LEGENDARY_RECIPE_CHANCE,
+  CHEST_GOLD_MIN,
+  CHEST_GOLD_MAX,
+  CHEST_SEED_MIN,
+  CHEST_SEED_MAX,
+  PET_EGG_MIN_FLOOR,
+  PET_EGG_FIRST_CHANCE,
+  PET_EGG_REPEAT_CHANCE
+} from './config.js';
 
 const BOSS_NAMES = [
   { name: 'Senhor dos Esporos Sombrios', emoji: '👑' },
@@ -9,16 +26,17 @@ const BOSS_NAMES = [
 ];
 
 export class DungeonController {
-  constructor(state, callbacks) {
+  constructor(state, callbacks, rng = Math.random) {
     this.state = state;
     this.callbacks = callbacks;
+    this.rng = rng;
     this.canvas = document.getElementById('dungeon-canvas');
     this.ctx = this.canvas?.getContext('2d');
     this.viewer = document.getElementById('dungeon-viewer');
 
     this.gnome = { x: 65, y: 120, facing: 1, walkPhase: 0 };
     this.exitPos = { x: 625, y: 120 };
-    this.chest = null; // { x, y, opened } a cada 3 andares
+    this.chest = null; // { x, y, opened } a cada CHEST_EVERY_N_FLOORS andares
     this.enemies = [];
     this.targetEnemy = null;
     this.totalEnemiesInFloor = 0;
@@ -65,20 +83,19 @@ export class DungeonController {
     this.descentAnim = 0.9;
     this.enemies = [];
     this.targetEnemy = null;
-    this.chest = floor % 3 === 0 ? { x: 555, y: 122, opened: false } : null;
+    this.chest = floor % CHEST_EVERY_N_FLOORS === 0 ? { x: 555, y: 122, opened: false } : null;
 
-    const isBossFloor = floor % 5 === 0;
-    const minionCount = isBossFloor ? 6 : 9 + Math.floor(Math.random() * 4); // 9 a 12 normais; 6 + chefe a cada 5
+    const isBossFloor = floor % BOSS_EVERY_N_FLOORS === 0;
+    const minionCount = isBossFloor ? 6 : 9 + Math.floor(this.rng() * 4);
     const candidates = DUNGEON_ENEMIES.filter((e) => e.minFloor <= floor);
     const scale = 1 + (floor - 1) * 0.22;
 
     for (let i = 0; i < minionCount; i++) {
-      const tpl = candidates[Math.floor(Math.random() * candidates.length)] || DUNGEON_ENEMIES[0];
-      // Distribui os inimigos ao longo do andar da esquerda para a direita
+      const tpl = candidates[Math.floor(this.rng() * candidates.length)] || DUNGEON_ENEMIES[0];
       const col = i % 4;
       const row = Math.floor(i / 4);
-      const ex = 165 + col * 100 + (Math.random() - 0.5) * 30;
-      const ey = 62 + row * 56 + (Math.random() - 0.5) * 18;
+      const ex = 165 + col * 100 + (this.rng() - 0.5) * 30;
+      const ey = 62 + row * 56 + (this.rng() - 0.5) * 18;
       this.enemies.push({
         id: `en_${floor}_${i}`,
         name: tpl.name,
@@ -94,7 +111,7 @@ export class DungeonController {
     }
 
     if (isBossFloor) {
-      const bossTpl = BOSS_NAMES[Math.floor((floor / 5 - 1) % BOSS_NAMES.length)];
+      const bossTpl = BOSS_NAMES[Math.floor((floor / BOSS_EVERY_N_FLOORS - 1) % BOSS_NAMES.length)];
       this.enemies.push({
         id: `boss_${floor}`,
         name: bossTpl.name,
@@ -119,7 +136,6 @@ export class DungeonController {
   }
 
   _pickNearestEnemy() {
-    // Em andar de chefe, derrota os 6 lacaios antes de encarar o chefe (se ainda houver lacaios)
     const minions = this.enemies.filter((e) => !e.isBoss);
     const pool = minions.length > 0 ? minions : this.enemies;
     if (pool.length === 0) return null;
@@ -144,35 +160,21 @@ export class DungeonController {
   }
 
   _finishExpedition(died) {
-    const d = this.state.dungeon;
-    const keepRatio = died ? 0.8 : 1.0;
-
-    const finalGold = Math.floor(d.lootGold * keepRatio);
-    this.state.gold += finalGold;
-
-    for (const [id, qty] of Object.entries(d.lootItems)) {
-      const kept = died ? Math.floor(qty * keepRatio) : qty;
-      if (kept > 0) addItem(this.state, id, kept);
-    }
-    for (const [id, qty] of Object.entries(d.lootSeeds)) {
-      const kept = died ? Math.floor(qty * keepRatio) : qty;
-      if (kept > 0) addSeed(this.state, id, kept);
-    }
+    const keepRatio = died ? DEATH_LOOT_KEEP_RATIO : RESCUE_LOOT_KEEP_RATIO;
+    const settled = settleExpedition(this.state, keepRatio);
 
     if (died) {
       const { hpMax } = getGnomeDerivedStats(this.state);
-      this.state.gnomeHp = Math.max(1, Math.round(hpMax * 0.2));
+      this.state.gnomeHp = Math.max(1, Math.round(hpMax * DEATH_HP_RECOVERY_RATIO));
       this.callbacks.onNotify(
-        `💀 Você caiu no Andar ${d.floor}! Voltou perdendo 20% do loot (+${finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
+        `💀 Você caiu no Andar ${settled.floor}! Voltou perdendo 20% do loot (+${settled.finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
       );
     } else {
       this.callbacks.onNotify(
-        `🪣 Resgatado no balde no Andar ${d.floor}! Manteve 100% do loot (+${finalGold} 🪙 e ${d.lootXp} XP)!`
+        `🪣 Resgatado no balde no Andar ${settled.floor}! Manteve 100% do loot (+${settled.finalGold} 🪙 e ${settled.lootXp} XP)!`
       );
     }
 
-    d.active = false;
-    d.enemy = null;
     this.enemies = [];
     this.targetEnemy = null;
     this.rescueAnim = 0;
@@ -284,8 +286,8 @@ export class DungeonController {
     this.chest.opened = true;
     const d = this.state.dungeon;
 
-    const goldWon = 50 + Math.floor(Math.random() * 51); // 50 a 100 moedas
-    const seedQty = 2 + Math.floor(Math.random() * 4); // 2 a 5 fungos/sementes
+    const goldWon = CHEST_GOLD_MIN + Math.floor(this.rng() * (CHEST_GOLD_MAX - CHEST_GOLD_MIN + 1));
+    const seedQty = CHEST_SEED_MIN + Math.floor(this.rng() * (CHEST_SEED_MAX - CHEST_SEED_MIN + 1));
     const seedId = d.floor >= 9 ? 'sombra' : d.floor >= 6 ? 'dourado' : 'lunar';
     const itemId = d.floor >= 9 ? 'po_espectro' : d.floor >= 6 ? 'cristal_raiz' : 'orvalho_sombrio';
 
@@ -296,13 +298,12 @@ export class DungeonController {
     this.floats.push({ x: this.chest.x, y: this.chest.y - 24, text: `+${goldWon} 🪙`, color: '#ffe58f', life: 1.2 });
     this.floats.push({ x: this.chest.x, y: this.chest.y - 42, text: `+${seedQty} 🌱`, color: '#7be097', life: 1.2 });
 
-    // Chance de encontrar uma Receita Lendária no baú
     let recipeMsg = '';
     const lockedLegendaries = Object.values(RECIPES).filter(
       (r) => r.unlockType === 'chest' && !(this.state.unlockedRecipes || []).includes(r.id)
     );
-    if (lockedLegendaries.length > 0 && Math.random() < 0.025) {
-      const found = lockedLegendaries[Math.floor(Math.random() * lockedLegendaries.length)];
+    if (lockedLegendaries.length > 0 && this.rng() < CHEST_LEGENDARY_RECIPE_CHANCE) {
+      const found = lockedLegendaries[Math.floor(this.rng() * lockedLegendaries.length)];
       this.state.unlockedRecipes.push(found.id);
       recipeMsg = ` • 📜 Receita Lendária: ${found.name}!`;
       this.floats.push({ x: this.chest.x, y: this.chest.y - 60, text: `📜 ${found.name}!`, color: '#f5d76e', life: 1.5 });
@@ -318,7 +319,6 @@ export class DungeonController {
     const skills = this.state.gnomeSkills || {};
     d.attackCount += 1;
 
-    // 1. Ataque do gnomo com o cachimbo
     let dmg = stats.atk;
     let isRing = false;
     if ((skills.anel_fumaca || 0) > 0 && d.attackCount % 3 === 0) {
@@ -349,29 +349,25 @@ export class DungeonController {
       life: 0.85
     });
 
-    // Brasa do Cachimbo
     if ((skills.brasa || 0) > 0 && enemy.hp > 0) {
       const burn = skills.brasa * 3;
       enemy.hp = Math.max(0, enemy.hp - burn);
       this.floats.push({ x: enemy.x + 16, y: enemy.y - 12, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.8 });
     }
 
-    // Sopro de Esporos (roubo de vida nerfado em 10%)
     if ((skills.sopro_esporos || 0) > 0) {
       const heal = Math.max(1, Math.round(dmg * skills.sopro_esporos * 0.036));
       this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + heal);
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 28, text: `+${heal} HP`, color: '#7be097', life: 0.75 });
     }
 
-    // Inimigo derrotado
     if (enemy.hp <= 0) {
       this._onEnemyDefeated(enemy);
       return;
     }
 
-    // 2. Contra-ataque da criatura
     const dodgeChance = (skills.nevoa || 0) * 0.06;
-    if (Math.random() < dodgeChance) {
+    if (this.rng() < dodgeChance) {
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: '🌫️ Esquivou!', color: '#b7f5ec', life: 0.85 });
     } else {
       const taken = Math.max(1, enemy.atk - stats.def);
@@ -379,11 +375,10 @@ export class DungeonController {
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: `-${taken}`, color: '#ff8a8a', life: 0.85 });
     }
 
-    // 3. Poção de Cura Pequena automática em <= 30% HP (recupera 30% de vida)
-    if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * 0.3) {
+    if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * AUTO_POTION_HP_THRESHOLD) {
       if ((this.state.inventory.pocao_brilho || 0) > 0) {
         this.state.inventory.pocao_brilho -= 1;
-        const healAmt = Math.round(stats.hpMax * 0.3);
+        const healAmt = Math.round(stats.hpMax * SMALL_POTION_HEAL_RATIO);
         this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + healAmt);
         d.potionsUsed += 1;
         d.log.push(`🧪 HP ≤30%! Usou Poção de Cura Pequena (+${healAmt} HP).`);
@@ -391,7 +386,6 @@ export class DungeonController {
       }
     }
 
-    // 4. Morte -> volta perdendo 20% do loot
     if (this.state.gnomeHp <= 0) {
       this._finishExpedition(true);
     }
@@ -407,12 +401,11 @@ export class DungeonController {
     const leveled = grantGnomeXp(this.state, enemy.xp);
     let extra = '';
 
-    // Ovo de Pet: apenas chefes a partir do Andar 20 (100% na 1ª vez, 5% depois)
-    if (enemy.isBoss && d.floor >= 20) {
-      const eggChance = !this.state.firstPetEggDropped ? 1.0 : 0.05;
-      if (Math.random() <= eggChance) {
+    if (enemy.isBoss && d.floor >= PET_EGG_MIN_FLOOR) {
+      const eggChance = !this.state.firstPetEggDropped ? PET_EGG_FIRST_CHANCE : PET_EGG_REPEAT_CHANCE;
+      if (this.rng() <= eggChance) {
         this.state.firstPetEggDropped = true;
-        const egg = rollPetEgg();
+        const egg = rollPetEgg(this.rng);
         this.state.petEggs.push(egg);
         extra += ` +1 🥚 Ovo Rank ${egg.rank}!`;
         d.log.push(`🥚 O Chefe do Andar ${d.floor} dropou um Ovo de Pet Rank ${egg.rank}!`);
@@ -465,11 +458,15 @@ export class DungeonController {
     document.getElementById('dv-loot-summary').textContent =
       `Loot: ${d.lootGold} 🪙 • ${d.lootXp} XP • ${seedCount} 🌱 • ${itemCount} 📦`;
 
-    document.getElementById('dv-log').innerHTML = d.log
-      .slice(-5)
-      .reverse()
-      .map((l) => `<div>• ${l}</div>`)
-      .join('');
+    const logEl = document.getElementById('dv-log');
+    if (logEl) {
+      logEl.replaceChildren();
+      for (const line of d.log.slice(-5).reverse()) {
+        const div = document.createElement('div');
+        div.textContent = `• ${line}`;
+        logEl.appendChild(div);
+      }
+    }
   }
 
   render(now) {

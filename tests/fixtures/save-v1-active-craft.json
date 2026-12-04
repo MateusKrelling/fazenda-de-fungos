@@ -1,0 +1,11 @@
+{
+  "gold": 150,
+  "inventory": {
+    "brilho": 5
+  },
+  "activeCraft": {
+    "recipeId": "pocao_brilho",
+    "startedAt": 1700000000000,
+    "endsAt": 1700000300000
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 2,
+  "gold": -500,
+  "gnomeLevel": 0,
+  "gnomeXp": -10,
+  "skillPoints": null,
+  "craftSlots": 99,
+  "inventory": {
+    "brilho": -5,
+    "musgo": "abc",
+    "rubro": 3
+  },
+  "unlockedRecipes": ["pocao_brilho", "receita_inexistente"],
+  "equippedPetId": "pet_fantasma",
+  "plots": "invalido",
+  "orders": null,
+  "pets": "nao_array"
+}

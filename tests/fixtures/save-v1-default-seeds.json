@@ -1,0 +1,22 @@
+{
+  "gold": 120,
+  "selectedSeed": "brilho",
+  "seeds": {
+    "brilho": 4,
+    "musgo": 2,
+    "rubro": 0,
+    "lunar": 0,
+    "dourado": 0,
+    "sombra": 0
+  },
+  "inventory": {
+    "brilho": 6,
+    "musgo": 3
+  },
+  "stats": {
+    "harvested": 4,
+    "crafted": 1,
+    "ordersDone": 1,
+    "dungeonWins": 0
+  }
+}

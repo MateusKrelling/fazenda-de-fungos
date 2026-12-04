@@ -172,9 +172,30 @@
       </div>
       <div class="modal-content">
         <p class="muted-text">O jogo salva automaticamente no seu navegador e os cogumelos continuam crescendo em tempo real mesmo com a aba fechada.</p>
-        <div class="settings-actions">
+        <div class="settings-actions" style="flex-wrap:wrap;">
           <button class="btn btn-primary" id="btn-manual-save">💾 Salvar agora</button>
+          <button class="btn btn-gold" id="btn-export-save">📤 Exportar save</button>
+          <button class="btn" id="btn-import-save">📥 Importar save</button>
+          <input type="file" id="input-import-save" accept=".json,application/json" style="display:none;" />
           <button class="btn btn-danger" id="btn-reset-game">🗑️ Reiniciar fazenda</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação (Reiniciar / Importar Save) -->
+  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="confirm-title">Confirmar ação</h2>
+        <button class="drawer-close-btn" id="btn-close-confirm" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-content">
+        <p class="muted-text" id="confirm-message"></p>
+        <div class="settings-actions" style="flex-wrap:wrap;">
+          <button class="btn btn-gold hidden" id="btn-confirm-export">📤 Exportar antes de reiniciar</button>
+          <button class="btn" id="btn-confirm-cancel">Cancelar</button>
+          <button class="btn btn-danger" id="btn-confirm-ok">Confirmar</button>
         </div>
       </div>
     </div>
