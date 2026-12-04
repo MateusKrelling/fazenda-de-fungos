@@ -216,6 +216,28 @@ export class ForestWorld {
     return this.taskQueue.length + (this.currentTask ? 1 : 0);
   }
 
+  flushPendingTasks() {
+    const pending = [];
+    if (this.currentTask) {
+      pending.push(this.currentTask);
+      this.currentTask = null;
+    }
+    while (this.taskQueue.length > 0) {
+      pending.push(this.taskQueue.shift());
+    }
+    for (const task of pending) {
+      if (typeof task.x === 'number' && typeof task.y === 'number') {
+        this.gnome.x = task.x;
+        this.gnome.y = task.y;
+      }
+      if (task.onComplete) task.onComplete();
+    }
+    if (pending.length > 0) {
+      this.gnome.state = 'idle';
+      this.gnome.actionLabel = 'Passeando';
+    }
+  }
+
   spawnFloatingText(x, y, text, color = '#f5e6b3') {
     this.floatingTexts.push({ x, y, text, color, life: 1.5, maxLife: 1.5 });
   }

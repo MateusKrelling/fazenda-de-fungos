@@ -183,6 +183,21 @@ export class DungeonController {
     this.callbacks.onRefresh();
   }
 
+  catchUpOffline(elapsedSec, now = Date.now()) {
+    if (!this.state.dungeon.active || elapsedSec <= 0.1) return;
+    const capped = Math.min(elapsedSec, 600);
+    const step = 0.25;
+    let remaining = capped;
+    while (remaining > 0 && this.state.dungeon.active) {
+      const dt = Math.min(step, remaining);
+      this.update(dt, now);
+      remaining -= dt;
+    }
+    if (this.state.dungeon.active) {
+      this.syncViewerDom();
+    }
+  }
+
   update(dt, now) {
     if (!this.state.dungeon.active) return;
 

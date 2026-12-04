@@ -658,9 +658,40 @@ confirmOkBtn.addEventListener('click', () => {
   if (fn) fn();
 });
 
-// Salva ao ocultar aba ou sair da página (Bug 3)
+// Tela inicial com história
+const welcomeScreen = document.getElementById('welcome-screen');
+document.getElementById('btn-start-game')?.addEventListener('click', () => {
+  welcomeScreen?.classList.add('hidden');
+});
+
+// Salva ao ocultar aba e recupera progresso em segundo plano ao voltar
+let hiddenAt = null;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') persistState();
+  if (document.visibilityState === 'hidden') {
+    hiddenAt = Date.now();
+    persistState();
+  } else if (document.visibilityState === 'visible') {
+    const now = Date.now();
+    const elapsedSec = hiddenAt ? (now - hiddenAt) / 1000 : 0;
+    hiddenAt = null;
+
+    // Conclui tarefas pendentes do gnomo, alquimia e combate do Poço no tempo decorrido
+    world.flushPendingTasks();
+    updateCraft(now);
+    if (elapsedSec > 0.5) {
+      dungeonCtrl.catchUpOffline(elapsedSec, now);
+    }
+    if (state.autoHarvest && !state.dungeon.active) {
+      for (const p of state.plots) {
+        if (isPlotReady(p, now) && p.pendingAction !== 'harvest') {
+          queueHarvest(p.index);
+        }
+      }
+      world.flushPendingTasks();
+    }
+    persistState();
+    refreshUI();
+  }
 });
 window.addEventListener('pagehide', () => persistState());
 

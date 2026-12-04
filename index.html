@@ -15,6 +15,29 @@
     <!-- Canvas em tela cheia com o mapa da Aldeia dos Gnomos -->
     <canvas id="world-canvas"></canvas>
 
+    <!-- Tela Inicial com História -->
+    <div class="welcome-overlay" id="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <div class="welcome-card">
+        <div class="welcome-badge">🍄 Aldeia dos Gnomos • Floresta Secreta</div>
+        <h2 class="welcome-title" id="welcome-title">Bosque dos Esporos</h2>
+        <p class="welcome-story">
+          Escondida sob a copa das árvores ancestrais vive a <strong>Aldeia dos Gnomos</strong>, famosa pelos seus fungos bioluminescentes, chás perfumados, poções e ervas de cachimbo.
+        </p>
+        <p class="welcome-story">
+          Você herdou uma clareira mágica: <strong>não precisa movimentar o personagem</strong> — apenas administre os canteiros em tempo real, macere ingredientes no pilão, atenda pedidos das criaturas da floresta e acompanhe seu gnomo descendo o <strong>Poço das Sombras</strong> em busca de tesouros, receitas lendárias e companheiros animais.
+        </p>
+        <div class="welcome-highlights">
+          <span>🌱 Plante 1 → Colha 2</span>
+          <span>🥣 Macere no Pilão</span>
+          <span>🕳️ Explore o Poço</span>
+          <span>🐾 Choque Pets</span>
+        </div>
+        <div class="welcome-actions">
+          <button class="btn btn-primary btn-welcome" id="btn-start-game">🌿 Entrar na Aldeia</button>
+        </div>
+      </div>
+    </div>
+
     <!-- HUD Superior Flutuante -->
     <header class="hud-top">
       <div class="hud-brand">
