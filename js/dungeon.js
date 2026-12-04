@@ -301,7 +301,7 @@ export class DungeonController {
     const lockedLegendaries = Object.values(RECIPES).filter(
       (r) => r.unlockType === 'chest' && !(this.state.unlockedRecipes || []).includes(r.id)
     );
-    if (lockedLegendaries.length > 0 && Math.random() < 0.3) {
+    if (lockedLegendaries.length > 0 && Math.random() < 0.025) {
       const found = lockedLegendaries[Math.floor(Math.random() * lockedLegendaries.length)];
       this.state.unlockedRecipes.push(found.id);
       recipeMsg = ` • 📜 Receita Lendária: ${found.name}!`;
