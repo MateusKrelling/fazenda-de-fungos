@@ -1,0 +1,449 @@
+import { MUSHROOMS, RECIPES, DUNGEON_FLOORS, BUFF_DEFS, getItemMeta } from './data.js';
+import {
+  loadState,
+  saveState,
+  resetSavedState,
+  createInitialState,
+  getActiveBuffMultipliers,
+  addBuff,
+  isPlotReady,
+  getPlotUnlockCost,
+  generateOrder,
+  hasIngredients,
+  consumeIngredients,
+  addItem,
+  addSeed,
+  getGnomeUpgradeCost
+} from './state.js';
+import { ForestWorld, STATIONS, getPlotRects } from './world.js';
+import { renderHud, renderQuickSeeds, renderPanel, showToast } from './ui.js';
+
+let state = loadState();
+const plotRects = getPlotRects();
+const canvas = document.getElementById('world-canvas');
+
+const world = new ForestWorld(canvas, state, {
+  onPlotClick: (index) => handlePlotClick(index),
+  onSwitchTab: (tab) => switchTab(tab)
+});
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    const isActive = btn.dataset.tab === tab;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+  refreshUI();
+}
+
+function handlePlotClick(index) {
+  const plot = state.plots[index];
+  if (!plot) return;
+
+  // Desbloquear canteiro
+  if (!plot.unlocked) {
+    const cost = getPlotUnlockCost(index);
+    if (state.gold < cost) {
+      showToast(`Precisa de ${cost} ouro para desbloquear este canteiro.`);
+      return;
+    }
+    state.gold -= cost;
+    plot.unlocked = true;
+    const rect = plotRects[index];
+    world.spawnBurst(rect.cx, rect.cy, '#e0b354', 14);
+    world.spawnFloatingText(rect.cx, rect.cy - 10, 'Novo canteiro!', '#f5df9c');
+    showToast(`Canteiro #${index + 1} desbloqueado!`);
+    saveState(state);
+    refreshUI();
+    return;
+  }
+
+  // Colher se estiver maduro
+  if (isPlotReady(plot)) {
+    queueHarvest(index);
+    return;
+  }
+
+  // Plantar se estiver vazio
+  if (!plot.mushroomId && !plot.pendingAction) {
+    queuePlant(index, state.selectedSeed);
+  }
+}
+
+function queuePlant(plotIndex, seedId) {
+  const plot = state.plots[plotIndex];
+  const m = MUSHROOMS[seedId];
+  if (!plot || !plot.unlocked || plot.mushroomId || plot.pendingAction || !m) return;
+
+  if ((state.seeds[seedId] || 0) <= 0) {
+    showToast(`Sem sementes de ${m.name}. Compre no Mercado ou explore o Poço!`);
+    return;
+  }
+
+  state.seeds[seedId] -= 1;
+  plot.pendingAction = 'plant';
+  const rect = plotRects[plotIndex];
+
+  world.enqueueTask({
+    type: 'plant',
+    x: rect.cx,
+    y: rect.cy + 14,
+    duration: 0.85,
+    movingLabel: `Indo plantar ${m.emoji}`,
+    workingLabel: `Plantando ${m.emoji}`,
+    onComplete: () => {
+      const now = Date.now();
+      const { growMult } = getActiveBuffMultipliers(state, now);
+      plot.mushroomId = seedId;
+      plot.plantedAt = now;
+      plot.readyAt = now + Math.round((m.growSeconds * 1000) / growMult);
+      plot.pendingAction = null;
+      world.spawnBurst(rect.cx, rect.cy, '#a8845c', 8);
+      world.spawnFloatingText(rect.cx, rect.cy - 12, `🌱 ${m.name}`, '#d9f5d0');
+      saveState(state);
+      refreshUI();
+    }
+  });
+
+  refreshUI();
+}
+
+function queueHarvest(plotIndex) {
+  const plot = state.plots[plotIndex];
+  if (!plot || !isPlotReady(plot) || plot.pendingAction === 'harvest') return;
+
+  const m = MUSHROOMS[plot.mushroomId];
+  plot.pendingAction = 'harvest';
+  const rect = plotRects[plotIndex];
+
+  world.enqueueTask({
+    type: 'harvest',
+    x: rect.cx,
+    y: rect.cy + 14,
+    duration: 0.75,
+    movingLabel: `Indo colher ${m.emoji}`,
+    workingLabel: `Colhendo ${m.emoji}`,
+    onComplete: () => {
+      const qty = m.yieldMin + Math.floor(Math.random() * (m.yieldMax - m.yieldMin + 1));
+      addItem(state, m.id, qty);
+      state.stats.harvested += qty;
+      plot.mushroomId = null;
+      plot.plantedAt = null;
+      plot.readyAt = null;
+      plot.pendingAction = null;
+
+      world.spawnBurst(rect.cx, rect.cy, m.capColor, 12);
+      world.spawnFloatingText(rect.cx, rect.cy - 14, `+${qty} ${m.emoji}`, '#fff2bd');
+      saveState(state);
+      refreshUI();
+    }
+  });
+}
+
+function queueCraft(recipeId) {
+  const recipe = RECIPES[recipeId];
+  if (!recipe || !hasIngredients(state, recipe.ingredients)) return;
+
+  consumeIngredients(state, recipe.ingredients);
+  showToast(`Gnomo vai preparar ${recipe.name}!`);
+
+  world.enqueueTask({
+    type: 'craft',
+    x: STATIONS.alchemy.x + 26,
+    y: STATIONS.alchemy.y + 10,
+    duration: Math.max(1.5, recipe.craftSeconds * 0.35),
+    movingLabel: 'Indo à Alquimia',
+    workingLabel: `Fazendo ${recipe.emoji}`,
+    onComplete: () => {
+      addItem(state, recipe.id, 1);
+      state.stats.crafted += 1;
+      world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 14);
+      world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
+      saveState(state);
+      refreshUI();
+    }
+  });
+
+  refreshUI();
+}
+
+function useCraftedBuff(recipeId) {
+  const recipe = RECIPES[recipeId];
+  if (!recipe?.usableBuff || (state.inventory[recipeId] || 0) <= 0) return;
+
+  state.inventory[recipeId] -= 1;
+  addBuff(state, recipe.usableBuff);
+  const buff = BUFF_DEFS[recipe.usableBuff];
+  showToast(`Buff ativado: ${buff.emoji} ${buff.name} (${buff.desc})!`);
+  saveState(state);
+  refreshUI();
+}
+
+function startDungeon(floorId) {
+  if (state.dungeon.active) return;
+  const floor = DUNGEON_FLOORS.find((f) => f.id === floorId);
+  if (!floor) return;
+
+  const now = Date.now();
+  state.dungeon.active = true;
+  state.dungeon.floorId = floor.id;
+  state.dungeon.startedAt = now;
+  state.dungeon.endsAt = now + floor.durationSec * 1000;
+  state.dungeon.enemyHp = floor.enemy.hp;
+  state.dungeon.enemyHpMax = floor.enemy.hp;
+  state.dungeon.log.push(`Gnomo desceu para ${floor.name} enfrentando ${floor.enemy.name}!`);
+
+  showToast(`Gnomo partiu para o Poço (${floor.name})!`);
+  saveState(state);
+  refreshUI();
+}
+
+function updateDungeon(now) {
+  if (!state.dungeon.active) return;
+  const floor = DUNGEON_FLOORS.find((f) => f.id === state.dungeon.floorId);
+  if (!floor) {
+    state.dungeon.active = false;
+    return;
+  }
+
+  const total = Math.max(1000, state.dungeon.endsAt - state.dungeon.startedAt);
+  const progress = Math.min(1, (now - state.dungeon.startedAt) / total);
+  state.dungeon.enemyHp = Math.max(0, floor.enemy.hp * (1 - progress));
+
+  if (now >= state.dungeon.endsAt) {
+    const { powerMult, goldMult } = getActiveBuffMultipliers(state, now);
+    const power = state.gnomePower * powerMult;
+    const winChance = Math.min(0.96, Math.max(0.45, 0.55 + (power - floor.recommendedPower) * 0.03));
+    const won = Math.random() <= winChance;
+
+    state.dungeon.active = false;
+    state.dungeon.floorId = null;
+
+    if (won) {
+      state.stats.dungeonWins += 1;
+      const baseGold =
+        floor.goldRange[0] + Math.floor(Math.random() * (floor.goldRange[1] - floor.goldRange[0] + 1));
+      const goldWon = Math.round(baseGold * goldMult);
+      state.gold += goldWon;
+
+      const drops = [];
+      for (const entry of floor.lootTable) {
+        if (Math.random() <= entry.chance) {
+          if (entry.type === 'seed') {
+            addSeed(state, entry.id, entry.qty);
+            drops.push(`+${entry.qty} 🌱 ${MUSHROOMS[entry.id].name}`);
+          } else {
+            addItem(state, entry.id, entry.qty);
+            drops.push(`+${entry.qty} ${getItemMeta(entry.id).emoji} ${getItemMeta(entry.id).name}`);
+          }
+        }
+      }
+
+      const dropStr = drops.length ? ` e encontrou ${drops.join(', ')}` : '';
+      state.dungeon.log.push(`Vitória em ${floor.name}! +${goldWon} ouro${dropStr}.`);
+      world.spawnBurst(STATIONS.well.x, STATIONS.well.y - 15, '#e0b354', 16);
+      world.spawnFloatingText(STATIONS.well.x, STATIONS.well.y - 34, `+${goldWon} 🪙`, '#ffe58f');
+      showToast(`Vitória no Poço! +${goldWon} ouro${dropStr}`);
+    } else {
+      const consolation = Math.round(floor.goldRange[0] * 0.4);
+      state.gold += consolation;
+      state.dungeon.log.push(
+        `O gnomo recuou de ${floor.name} com ${consolation} ouro. Treine mais o gnomo!`
+      );
+      showToast(`Gnomo recuou do Poço, mas trouxe ${consolation} ouro.`);
+    }
+
+    saveState(state);
+    refreshUI();
+  }
+}
+
+function deliverOrder(orderId) {
+  const idx = state.orders.findIndex((o) => o.id === orderId);
+  if (idx === -1) return;
+  const ord = state.orders[idx];
+  if ((state.inventory[ord.itemId] || 0) < ord.qty) return;
+
+  state.inventory[ord.itemId] -= ord.qty;
+  state.orders.splice(idx, 1);
+  state.orders.push(generateOrder(state));
+
+  world.enqueueTask({
+    type: 'order',
+    x: STATIONS.market.x - 10,
+    y: STATIONS.market.y + 16,
+    duration: 0.9,
+    movingLabel: 'Entregando pedido',
+    workingLabel: 'Negociando 🪙',
+    onComplete: () => {
+      const { goldMult } = getActiveBuffMultipliers(state);
+      const rewardGold = Math.round(ord.goldReward * goldMult);
+      state.gold += rewardGold;
+      state.stats.ordersDone += 1;
+
+      let extraMsg = '';
+      if (ord.bonus?.type === 'buff') {
+        addBuff(state, ord.bonus.id);
+        const b = BUFF_DEFS[ord.bonus.id];
+        extraMsg = ` + Buff ${b.name}!`;
+      } else if (ord.bonus?.type === 'seed') {
+        addSeed(state, ord.bonus.id, ord.bonus.qty);
+        extraMsg = ` + Semente de ${MUSHROOMS[ord.bonus.id].name}!`;
+      }
+
+      world.spawnBurst(STATIONS.market.x, STATIONS.market.y - 10, '#e0b354', 14);
+      world.spawnFloatingText(STATIONS.market.x, STATIONS.market.y - 26, `+${rewardGold} 🪙`, '#ffe58f');
+      showToast(`Pedido de ${ord.creature.name} entregue! +${rewardGold} ouro${extraMsg}`);
+      saveState(state);
+      refreshUI();
+    }
+  });
+
+  refreshUI();
+}
+
+const actions = {
+  onPlotClick: handlePlotClick,
+  toggleAutoHarvest: () => {
+    state.autoHarvest = !state.autoHarvest;
+    saveState(state);
+    refreshUI();
+  },
+  plantAllEmpty: () => {
+    state.plots.forEach((p) => {
+      if (p.unlocked && !p.mushroomId && !p.pendingAction) {
+        queuePlant(p.index, state.selectedSeed);
+      }
+    });
+  },
+  harvestAllReady: () => {
+    state.plots.forEach((p) => {
+      if (isPlotReady(p) && p.pendingAction !== 'harvest') {
+        queueHarvest(p.index);
+      }
+    });
+  },
+  setCraftFilter: (filter) => {
+    state.craftFilter = filter;
+    refreshUI();
+  },
+  queueCraft,
+  useCraftedBuff,
+  startDungeon,
+  upgradeGnome: () => {
+    const cost = getGnomeUpgradeCost(state);
+    if (state.gold < cost) return;
+    state.gold -= cost;
+    state.gnomeLevel += 1;
+    state.gnomePower += 6;
+    state.gnomeHpMax += 15;
+    showToast(`Gnomo treinado para o Nível ${state.gnomeLevel} (Força ${state.gnomePower})!`);
+    saveState(state);
+    refreshUI();
+  },
+  deliverOrder,
+  skipOrder: (orderId) => {
+    const idx = state.orders.findIndex((o) => o.id === orderId);
+    if (idx !== -1) {
+      state.orders[idx] = generateOrder(state);
+      saveState(state);
+      refreshUI();
+    }
+  },
+  buySeed: (seedId) => {
+    const m = MUSHROOMS[seedId];
+    if (!m || state.gold < m.seedPrice) return;
+    state.gold -= m.seedPrice;
+    addSeed(state, seedId, 1);
+    saveState(state);
+    refreshUI();
+  },
+  sellItem: (itemId, mode) => {
+    const have = state.inventory[itemId] || 0;
+    if (have <= 0) return;
+    const qty = mode === 'all' ? have : Math.min(have, Number(mode) || 1);
+    const meta = getItemMeta(itemId);
+    const { goldMult } = getActiveBuffMultipliers(state);
+    const earned = Math.round(meta.sellPrice * qty * goldMult);
+    state.inventory[itemId] -= qty;
+    state.gold += earned;
+    world.spawnFloatingText(STATIONS.market.x, STATIONS.market.y - 20, `+${earned} 🪙`, '#ffe58f');
+    saveState(state);
+    refreshUI();
+  }
+};
+
+function refreshUI() {
+  const now = Date.now();
+  renderQuickSeeds(state, (seedId) => {
+    state.selectedSeed = seedId;
+    refreshUI();
+  });
+  renderHud(state, world, now);
+  renderPanel(state, actions, now);
+}
+
+// Eventos das abas e modal
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+const settingsModal = document.getElementById('settings-modal');
+document.getElementById('btn-save-reset').addEventListener('click', () => {
+  settingsModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-settings').addEventListener('click', () => {
+  settingsModal.classList.add('hidden');
+});
+document.getElementById('btn-manual-save').addEventListener('click', () => {
+  saveState(state);
+  showToast('Progresso salvo!');
+  settingsModal.classList.add('hidden');
+});
+document.getElementById('btn-reset-game').addEventListener('click', () => {
+  resetSavedState();
+  state = createInitialState();
+  world.state = state;
+  world.taskQueue = [];
+  world.currentTask = null;
+  settingsModal.classList.add('hidden');
+  showToast('Fazenda reiniciada!');
+  refreshUI();
+});
+
+// Loop de animação (60fps) + tick de jogo (500ms)
+let lastFrame = performance.now();
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - lastFrame) / 1000);
+  lastFrame = ts;
+  const now = Date.now();
+
+  world.update(dt, now);
+  world.render(now);
+  requestAnimationFrame(frame);
+}
+
+setInterval(() => {
+  const now = Date.now();
+  updateDungeon(now);
+
+  // Auto-colheita opcional
+  if (state.autoHarvest && !state.dungeon.active) {
+    for (const p of state.plots) {
+      if (isPlotReady(p, now) && p.pendingAction !== 'harvest') {
+        queueHarvest(p.index);
+      }
+    }
+  }
+
+  renderHud(state, world, now);
+  if (state.activeTab === 'farm' || state.activeTab === 'dungeon') {
+    renderPanel(state, actions, now);
+  }
+}, 500);
+
+setInterval(() => saveState(state), 15000);
+
+refreshUI();
+requestAnimationFrame(frame);

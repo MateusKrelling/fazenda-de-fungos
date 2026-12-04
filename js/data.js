@@ -1,0 +1,326 @@
+export const MUSHROOMS = {
+  brilho: {
+    id: 'brilho',
+    name: 'Cogumelo-Brilho',
+    emoji: '🍄',
+    capColor: '#d9534f',
+    spotColor: '#fff5dc',
+    glowColor: 'rgba(245, 200, 105, 0.35)',
+    growSeconds: 18,
+    seedPrice: 8,
+    sellPrice: 14,
+    yieldMin: 2,
+    yieldMax: 3,
+    shopAvailable: true,
+    rarity: 'Comum',
+    desc: 'Cresce rápido sob a sombra das samambaias.'
+  },
+  musgo: {
+    id: 'musgo',
+    name: 'Chapéu-de-Musgo',
+    emoji: '🌿',
+    capColor: '#58a86b',
+    spotColor: '#c9f2cc',
+    glowColor: 'rgba(110, 196, 134, 0.3)',
+    growSeconds: 35,
+    seedPrice: 16,
+    sellPrice: 26,
+    yieldMin: 2,
+    yieldMax: 3,
+    shopAvailable: true,
+    rarity: 'Comum',
+    desc: 'Aromático e macio, base perfeita para chás e fumo.'
+  },
+  rubro: {
+    id: 'rubro',
+    name: 'Esporo-Rubro',
+    emoji: '🌺',
+    capColor: '#c95c3c',
+    spotColor: '#ffd6a5',
+    glowColor: 'rgba(223, 116, 84, 0.38)',
+    growSeconds: 65,
+    seedPrice: 28,
+    sellPrice: 46,
+    yieldMin: 2,
+    yieldMax: 4,
+    shopAvailable: true,
+    rarity: 'Incomum',
+    desc: 'Quente ao toque, muito procurado por alquimistas.'
+  },
+  lunar: {
+    id: 'lunar',
+    name: 'Fungo-Lunar',
+    emoji: '🌙',
+    capColor: '#56a8a3',
+    spotColor: '#d4fffb',
+    glowColor: 'rgba(88, 201, 185, 0.45)',
+    growSeconds: 110,
+    seedPrice: 55,
+    sellPrice: 82,
+    yieldMin: 2,
+    yieldMax: 3,
+    shopAvailable: false,
+    rarity: 'Raro (Poço)',
+    desc: 'Sementes encontradas no Poço. Brilha com luz azulada.'
+  },
+  dourado: {
+    id: 'dourado',
+    name: 'Névoa-Dourada',
+    emoji: '✨',
+    capColor: '#d9a441',
+    spotColor: '#fff4c2',
+    glowColor: 'rgba(224, 179, 84, 0.5)',
+    growSeconds: 160,
+    seedPrice: 90,
+    sellPrice: 135,
+    yieldMin: 2,
+    yieldMax: 4,
+    shopAvailable: false,
+    rarity: 'Raro (Poço)',
+    desc: 'Solta pólen dourado valorizado no mercado externo.'
+  },
+  sombra: {
+    id: 'sombra',
+    name: 'Cogumelo-Sombra',
+    emoji: '🌑',
+    capColor: '#4c5b6e',
+    spotColor: '#b7d4e8',
+    glowColor: 'rgba(130, 175, 210, 0.45)',
+    growSeconds: 220,
+    seedPrice: 140,
+    sellPrice: 210,
+    yieldMin: 2,
+    yieldMax: 3,
+    shopAvailable: false,
+    rarity: 'Épico (Poço)',
+    desc: 'Nascido nas profundezas do poço. Essencial para elixires.'
+  }
+};
+
+export const LOOT_ITEMS = {
+  orvalho_sombrio: {
+    id: 'orvalho_sombrio',
+    name: 'Orvalho Sombrio',
+    emoji: '💧',
+    sellPrice: 22,
+    desc: 'Gotas frias coletadas nas paredes do poço.'
+  },
+  cristal_raiz: {
+    id: 'cristal_raiz',
+    name: 'Cristal de Raiz',
+    emoji: '💎',
+    sellPrice: 45,
+    desc: 'Seiva petrificada das árvores ancestrais.'
+  },
+  po_espectro: {
+    id: 'po_espectro',
+    name: 'Pó de Espectro',
+    emoji: '🌫️',
+    sellPrice: 80,
+    desc: 'Resíduo cintilante deixado por criaturas das sombras.'
+  }
+};
+
+export const RECIPES = {
+  pocao_brilho: {
+    id: 'pocao_brilho',
+    category: 'potion',
+    categoryLabel: 'Poção',
+    name: 'Poção de Brilho Vital',
+    emoji: '🧪',
+    ingredients: { brilho: 2, musgo: 1 },
+    craftSeconds: 6,
+    sellPrice: 52,
+    desc: 'Restaura vigor. Muito comprada por viajantes.'
+  },
+  tonico_crescimento: {
+    id: 'tonico_crescimento',
+    category: 'potion',
+    categoryLabel: 'Poção',
+    name: 'Tônico de Esporos',
+    emoji: '⚗️',
+    ingredients: { brilho: 2, rubro: 1, orvalho_sombrio: 1 },
+    craftSeconds: 8,
+    sellPrice: 115,
+    usableBuff: 'fast_grow',
+    desc: 'Pode ser vendido ou usado (+45% crescimento por 2 min).'
+  },
+  elixir_sombra: {
+    id: 'elixir_sombra',
+    category: 'potion',
+    categoryLabel: 'Poção',
+    name: 'Elixir das Sombras',
+    emoji: '🍶',
+    ingredients: { sombra: 1, lunar: 1, po_espectro: 1 },
+    craftSeconds: 12,
+    sellPrice: 360,
+    usableBuff: 'shadow_might',
+    desc: 'Alquimia rara. Pode ser usada (+50% força no Poço por 3 min).'
+  },
+  cha_musgo: {
+    id: 'cha_musgo',
+    category: 'tea',
+    categoryLabel: 'Chá Especial',
+    name: 'Chá de Musgo Calmante',
+    emoji: '🍵',
+    ingredients: { musgo: 2 },
+    craftSeconds: 5,
+    sellPrice: 64,
+    desc: 'Infusão perfumada adorada na aldeia e fora dela.'
+  },
+  infusao_lunar: {
+    id: 'infusao_lunar',
+    category: 'tea',
+    categoryLabel: 'Chá Especial',
+    name: 'Infusão Lunar',
+    emoji: '🫖',
+    ingredients: { lunar: 2, orvalho_sombrio: 1 },
+    craftSeconds: 9,
+    sellPrice: 215,
+    desc: 'Chá prateado que acalma até criaturas noturnas.'
+  },
+  cha_dourado: {
+    id: 'cha_dourado',
+    category: 'tea',
+    categoryLabel: 'Chá Especial',
+    name: 'Chá de Esporos Dourados',
+    emoji: '☕',
+    ingredients: { dourado: 2, cristal_raiz: 1 },
+    craftSeconds: 10,
+    sellPrice: 340,
+    desc: 'Bebida nobre disputada por mercadores distantes.'
+  },
+  fumo_musgo: {
+    id: 'fumo_musgo',
+    category: 'pipe',
+    categoryLabel: 'Erva de Cachimbo',
+    name: 'Fumo de Musgo Doce',
+    emoji: '🚬',
+    ingredients: { musgo: 1, brilho: 1 },
+    craftSeconds: 5,
+    sellPrice: 48,
+    desc: 'Erva leve para cachimbo com aroma de pinho e mel.'
+  },
+  fumo_nevoa: {
+    id: 'fumo_nevoa',
+    category: 'pipe',
+    categoryLabel: 'Erva de Cachimbo',
+    name: 'Fumo de Névoa da Floresta',
+    emoji: '💨',
+    ingredients: { rubro: 2, musgo: 1 },
+    craftSeconds: 7,
+    sellPrice: 132,
+    desc: 'Produz anéis de fumaça aromática que duram minutos.'
+  },
+  fumo_cinzas: {
+    id: 'fumo_cinzas',
+    category: 'pipe',
+    categoryLabel: 'Erva de Cachimbo',
+    name: 'Fumo de Cinzas Sombrias',
+    emoji: '🕯️',
+    ingredients: { dourado: 1, sombra: 1, orvalho_sombrio: 1 },
+    craftSeconds: 11,
+    sellPrice: 390,
+    desc: 'Mistura lendária para cachimbo, cobiçada por anciões.'
+  }
+};
+
+export const DUNGEON_FLOORS = [
+  {
+    id: 'borda',
+    name: 'Borda do Poço',
+    depth: '15m',
+    recommendedPower: 10,
+    durationSec: 12,
+    enemy: { name: 'Sombra Rastejante', emoji: '🕷️', hp: 36, atk: 5 },
+    goldRange: [18, 34],
+    lootTable: [
+      { type: 'loot', id: 'orvalho_sombrio', chance: 0.75, qty: 1 },
+      { type: 'seed', id: 'lunar', chance: 0.45, qty: 1 },
+      { type: 'seed', id: 'rubro', chance: 0.5, qty: 1 }
+    ]
+  },
+  {
+    id: 'caverna',
+    name: 'Caverna Úmida',
+    depth: '45m',
+    recommendedPower: 18,
+    durationSec: 18,
+    enemy: { name: 'Morcego de Esporo', emoji: '🦇', hp: 68, atk: 9 },
+    goldRange: [42, 75],
+    lootTable: [
+      { type: 'loot', id: 'orvalho_sombrio', chance: 0.65, qty: 2 },
+      { type: 'loot', id: 'cristal_raiz', chance: 0.6, qty: 1 },
+      { type: 'seed', id: 'lunar', chance: 0.5, qty: 1 },
+      { type: 'seed', id: 'dourado', chance: 0.42, qty: 1 }
+    ]
+  },
+  {
+    id: 'abismo',
+    name: 'Abismo das Raízes',
+    depth: '90m',
+    recommendedPower: 30,
+    durationSec: 24,
+    enemy: { name: 'Espectro das Sombras', emoji: '👻', hp: 115, atk: 14 },
+    goldRange: [95, 160],
+    lootTable: [
+      { type: 'loot', id: 'cristal_raiz', chance: 0.7, qty: 2 },
+      { type: 'loot', id: 'po_espectro', chance: 0.65, qty: 1 },
+      { type: 'seed', id: 'dourado', chance: 0.45, qty: 1 },
+      { type: 'seed', id: 'sombra', chance: 0.48, qty: 1 }
+    ]
+  }
+];
+
+export const BUFF_DEFS = {
+  fast_grow: {
+    id: 'fast_grow',
+    name: 'Chuva de Esporos',
+    emoji: '🌧️',
+    desc: '+45% velocidade de crescimento',
+    durationSec: 120,
+    growMult: 1.45
+  },
+  gold_rush: {
+    id: 'gold_rush',
+    name: 'Bênção do Mercador',
+    emoji: '🪙',
+    desc: '+30% ouro em vendas e pedidos',
+    durationSec: 150,
+    goldMult: 1.3
+  },
+  shadow_might: {
+    id: 'shadow_might',
+    name: 'Coragem do Poço',
+    emoji: '⚔️',
+    desc: '+50% força na masmorra',
+    durationSec: 180,
+    powerMult: 1.5
+  },
+  swift_gnome: {
+    id: 'swift_gnome',
+    name: 'Passos Ligeiros',
+    emoji: '🥾',
+    desc: '+45% velocidade do gnomo',
+    durationSec: 150,
+    speedMult: 1.45
+  }
+};
+
+export const CREATURES = [
+  { name: 'Coruja Mercadora', emoji: '🦉', title: 'Correio Noturno' },
+  { name: 'Sapo Alquimista', emoji: '🐸', title: 'Brejo Antigo' },
+  { name: 'Texugo Fumeiro', emoji: '🦡', title: 'Toca do Carvalho' },
+  { name: 'Fada das Raízes', emoji: '🧚', title: 'Clareira Alta' },
+  { name: 'Goblin Colecionador', emoji: '👺', title: 'Mercado Externo' },
+  { name: 'Elfo Errante', emoji: '🧝', title: 'Trilha Secreta' }
+];
+
+export const PLOT_UNLOCK_COSTS = [0, 0, 0, 0, 45, 95, 175, 290, 460];
+
+export function getItemMeta(itemId) {
+  if (MUSHROOMS[itemId]) return { ...MUSHROOMS[itemId], kind: 'mushroom' };
+  if (LOOT_ITEMS[itemId]) return { ...LOOT_ITEMS[itemId], kind: 'loot' };
+  if (RECIPES[itemId]) return { ...RECIPES[itemId], kind: 'crafted' };
+  return { id: itemId, name: itemId, emoji: '📦', sellPrice: 10, kind: 'other' };
+}
