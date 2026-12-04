@@ -1,6 +1,13 @@
 import { DUNGEON_ENEMIES, MUSHROOMS, getItemMeta } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, addItem, addSeed, saveState } from './state.js';
 
+const BOSS_NAMES = [
+  { name: 'Senhor dos Esporos Sombrios', emoji: '👑' },
+  { name: 'Aranha Ancestral do Poço', emoji: '🕷️' },
+  { name: 'Espectro das Raízes Profundas', emoji: '👻' },
+  { name: 'Golem de Pedra e Musgo', emoji: '🗿' }
+];
+
 export class DungeonController {
   constructor(state, callbacks) {
     this.state = state;
@@ -8,6 +15,12 @@ export class DungeonController {
     this.canvas = document.getElementById('dungeon-canvas');
     this.ctx = this.canvas?.getContext('2d');
     this.viewer = document.getElementById('dungeon-viewer');
+
+    this.gnome = { x: 65, y: 120, facing: 1, walkPhase: 0 };
+    this.exitPos = { x: 625, y: 120 };
+    this.enemies = [];
+    this.targetEnemy = null;
+    this.totalEnemiesInFloor = 0;
 
     this.projectiles = [];
     this.floats = [];
@@ -31,37 +44,97 @@ export class DungeonController {
     d.lootXp = 0;
     d.lootItems = {};
     d.lootSeeds = {};
-    d.log = ['Você desceu pela corda até o Andar 1 do Poço com seu cachimbo em mãos!'];
+    d.log = ['Você desceu ao Andar 1 do Poço! Explorando a câmara com seu cachimbo...'];
 
     this.projectiles = [];
     this.floats = [];
-    this.turnTimer = 0.6;
-    this.descentAnim = 1.0;
+    this.turnTimer = 0.4;
     this.rescueAnim = 0;
 
-    this._spawnEnemyForFloor(1);
+    this._setupFloor(1);
     this.viewer.classList.remove('hidden');
     this.syncViewerDom();
     saveState(this.state);
   }
 
-  _spawnEnemyForFloor(floor) {
+  _setupFloor(floor) {
+    this.gnome.x = 62;
+    this.gnome.y = 122;
+    this.gnome.facing = 1;
+    this.descentAnim = 0.9;
+    this.enemies = [];
+    this.targetEnemy = null;
+
+    const isBossFloor = floor % 5 === 0;
+    const minionCount = isBossFloor ? 6 : 9 + Math.floor(Math.random() * 4); // 9 a 12 normais; 6 + chefe a cada 5
     const candidates = DUNGEON_ENEMIES.filter((e) => e.minFloor <= floor);
-    const tpl = candidates[Math.floor(Math.random() * candidates.length)] || DUNGEON_ENEMIES[0];
-    const scale = 1 + (floor - 1) * 0.24;
-    this.state.dungeon.enemy = {
-      name: tpl.name,
-      emoji: tpl.emoji,
-      hp: Math.round(tpl.baseHp * scale),
-      hpMax: Math.round(tpl.baseHp * scale),
-      atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.18)),
-      xp: Math.round(tpl.xp * (1 + (floor - 1) * 0.22))
-    };
+    const scale = 1 + (floor - 1) * 0.22;
+
+    for (let i = 0; i < minionCount; i++) {
+      const tpl = candidates[Math.floor(Math.random() * candidates.length)] || DUNGEON_ENEMIES[0];
+      // Distribui os inimigos ao longo do andar da esquerda para a direita
+      const col = i % 4;
+      const row = Math.floor(i / 4);
+      const ex = 165 + col * 105 + (Math.random() - 0.5) * 34;
+      const ey = 62 + row * 56 + (Math.random() - 0.5) * 18;
+      this.enemies.push({
+        id: `en_${floor}_${i}`,
+        name: tpl.name,
+        emoji: tpl.emoji,
+        isBoss: false,
+        x: Math.min(545, Math.max(145, ex)),
+        y: Math.min(192, Math.max(52, ey)),
+        hp: Math.round(tpl.baseHp * scale),
+        hpMax: Math.round(tpl.baseHp * scale),
+        atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16)),
+        xp: Math.round(tpl.xp * (1 + (floor - 1) * 0.2))
+      });
+    }
+
+    if (isBossFloor) {
+      const bossTpl = BOSS_NAMES[Math.floor((floor / 5 - 1) % BOSS_NAMES.length)];
+      this.enemies.push({
+        id: `boss_${floor}`,
+        name: bossTpl.name,
+        emoji: bossTpl.emoji,
+        isBoss: true,
+        x: 565,
+        y: 122,
+        hp: Math.round(115 * scale),
+        hpMax: Math.round(115 * scale),
+        atk: Math.round(14 * (1 + (floor - 1) * 0.17)),
+        xp: Math.round(85 * (1 + (floor - 1) * 0.22))
+      });
+      this.state.dungeon.log.push(`👑 Andar ${floor} (Chefe): 6 criaturas e ${bossTpl.name} aguardam!`);
+    } else {
+      this.state.dungeon.log.push(`🕳️ Andar ${floor}: ${minionCount} criaturas das sombras avistadas.`);
+    }
+
+    this.totalEnemiesInFloor = this.enemies.length;
+    this.state.dungeon.enemy = this.enemies[0] || null;
+  }
+
+  _pickNearestEnemy() {
+    // Em andar de chefe, derrota os 6 lacaios antes de encarar o chefe (se ainda houver lacaios)
+    const minions = this.enemies.filter((e) => !e.isBoss);
+    const pool = minions.length > 0 ? minions : this.enemies;
+    if (pool.length === 0) return null;
+
+    let best = pool[0];
+    let bestDist = Math.hypot(best.x - this.gnome.x, best.y - this.gnome.y);
+    for (const e of pool) {
+      const dist = Math.hypot(e.x - this.gnome.x, e.y - this.gnome.y);
+      if (dist < bestDist) {
+        best = e;
+        bestDist = dist;
+      }
+    }
+    return best;
   }
 
   rescueWithBucket() {
     if (!this.state.dungeon.active || this.rescueAnim > 0) return;
-    this.rescueAnim = 1.1;
+    this.rescueAnim = 1.05;
     this.state.dungeon.log.push('🪣 Um gnomo da aldeia baixou o balde e está te puxando com segurança!');
     this.syncViewerDom();
   }
@@ -86,7 +159,7 @@ export class DungeonController {
       const { hpMax } = getGnomeDerivedStats(this.state);
       this.state.gnomeHp = Math.max(1, Math.round(hpMax * 0.2));
       this.callbacks.onNotify(
-        `💀 Você caiu no Andar ${d.floor}! Voltou à superfície perdendo 20% do loot (+${finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
+        `💀 Você caiu no Andar ${d.floor}! Voltou perdendo 20% do loot (+${finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
       );
     } else {
       this.callbacks.onNotify(
@@ -96,6 +169,8 @@ export class DungeonController {
 
     d.active = false;
     d.enemy = null;
+    this.enemies = [];
+    this.targetEnemy = null;
     this.rescueAnim = 0;
     this.viewer.classList.add('hidden');
     saveState(this.state);
@@ -105,7 +180,6 @@ export class DungeonController {
   update(dt, now) {
     if (!this.state.dungeon.active) return;
 
-    // Atualiza projéteis e textos flutuantes
     this.projectiles = this.projectiles.filter((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -113,16 +187,14 @@ export class DungeonController {
       return p.life > 0;
     });
     this.floats = this.floats.filter((f) => {
-      f.y -= 28 * dt;
+      f.y -= 26 * dt;
       f.life -= dt;
       return f.life > 0;
     });
 
     if (this.rescueAnim > 0) {
       this.rescueAnim -= dt;
-      if (this.rescueAnim <= 0) {
-        this._finishExpedition(false);
-      }
+      if (this.rescueAnim <= 0) this._finishExpedition(false);
       return;
     }
 
@@ -132,19 +204,61 @@ export class DungeonController {
     }
 
     const stats = getGnomeDerivedStats(this.state, now);
-    this.turnTimer -= dt * stats.spd;
-    if (this.turnTimer <= 0) {
-      this.turnTimer = 1.05;
-      this._combatTurn(stats);
+
+    // Se ainda há inimigos no andar, caminha até o mais próximo e luta
+    if (this.enemies.length > 0) {
+      if (!this.targetEnemy || this.targetEnemy.hp <= 0) {
+        this.targetEnemy = this._pickNearestEnemy();
+        this.state.dungeon.enemy = this.targetEnemy;
+        this.syncViewerDom();
+      }
+
+      const target = this.targetEnemy;
+      const dx = target.x - this.gnome.x;
+      const dy = target.y - this.gnome.y;
+      const dist = Math.hypot(dx, dy);
+      const attackRange = target.isBoss ? 86 : 70;
+
+      if (dist > attackRange) {
+        const moveSpeed = 125 * stats.spd;
+        this.gnome.x += (dx / dist) * moveSpeed * dt;
+        this.gnome.y += (dy / dist) * moveSpeed * dt;
+        this.gnome.facing = dx >= 0 ? 1 : -1;
+        this.gnome.walkPhase += dt * 12;
+      } else {
+        this.gnome.facing = dx >= 0 ? 1 : -1;
+        this.turnTimer -= dt * stats.spd;
+        if (this.turnTimer <= 0) {
+          this.turnTimer = 0.85;
+          this._combatTurn(stats, target);
+          this.syncViewerDom();
+        }
+      }
+      return;
+    }
+
+    // Andar limpo -> caminha até a passagem/escada da direita para descer!
+    const dx = this.exitPos.x - this.gnome.x;
+    const dy = this.exitPos.y - this.gnome.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 14) {
+      const moveSpeed = 145 * stats.spd;
+      this.gnome.x += (dx / dist) * moveSpeed * dt;
+      this.gnome.y += (dy / dist) * moveSpeed * dt;
+      this.gnome.facing = dx >= 0 ? 1 : -1;
+      this.gnome.walkPhase += dt * 12;
+    } else {
+      const d = this.state.dungeon;
+      if (d.floor > (d.maxFloorReached || 0)) d.maxFloorReached = d.floor;
+      d.floor += 1;
+      this._setupFloor(d.floor);
+      saveState(this.state);
       this.syncViewerDom();
     }
   }
 
-  _combatTurn(stats) {
+  _combatTurn(stats, enemy) {
     const d = this.state.dungeon;
-    const enemy = d.enemy;
-    if (!enemy) return;
-
     const skills = this.state.gnomeSkills || {};
     d.attackCount += 1;
 
@@ -156,64 +270,72 @@ export class DungeonController {
       dmg = Math.round(dmg * (1 + skills.anel_fumaca * 0.35));
     }
 
-    // Projétil saindo do cachimbo
+    const dx = enemy.x - this.gnome.x;
+    const dy = enemy.y - this.gnome.y;
+    const dist = Math.max(1, Math.hypot(dx, dy));
     this.projectiles.push({
-      x: 205,
-      y: 145,
-      vx: 310,
-      vy: -8,
-      color: isRing ? '#7ef5dc' : '#d7e6de',
-      radius: isRing ? 12 : 6,
+      x: this.gnome.x + this.gnome.facing * 14,
+      y: this.gnome.y - 10,
+      vx: (dx / dist) * 320,
+      vy: (dy / dist) * 320,
+      color: isRing ? '#7ef5dc' : '#dcebe3',
+      radius: isRing ? 10 : 5,
       ring: isRing,
-      life: 0.72
+      life: Math.min(0.45, dist / 320)
     });
 
     enemy.hp = Math.max(0, enemy.hp - dmg);
-    this.floats.push({ x: 485, y: 115, text: isRing ? `💨 -${dmg}!` : `-${dmg}`, color: isRing ? '#8bfce3' : '#fff0c2', life: 0.9 });
+    this.floats.push({
+      x: enemy.x,
+      y: enemy.y - 24,
+      text: isRing ? `💨 -${dmg}!` : `-${dmg}`,
+      color: isRing ? '#8bfce3' : '#fff0c2',
+      life: 0.85
+    });
 
-    // Brasa do Cachimbo (queimadura extra)
+    // Brasa do Cachimbo
     if ((skills.brasa || 0) > 0 && enemy.hp > 0) {
       const burn = skills.brasa * 3;
       enemy.hp = Math.max(0, enemy.hp - burn);
-      this.floats.push({ x: 515, y: 135, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.85 });
+      this.floats.push({ x: enemy.x + 16, y: enemy.y - 12, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.8 });
     }
 
     // Sopro de Esporos (roubo de vida)
     if ((skills.sopro_esporos || 0) > 0) {
       const heal = Math.max(1, Math.round(dmg * skills.sopro_esporos * 0.04));
       this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + heal);
-      this.floats.push({ x: 175, y: 112, text: `+${heal} HP`, color: '#7be097', life: 0.8 });
+      this.floats.push({ x: this.gnome.x, y: this.gnome.y - 28, text: `+${heal} HP`, color: '#7be097', life: 0.75 });
     }
 
-    // Inimigo derrotado -> ganha XP, moedas modestas e chance de semente rara
+    // Inimigo derrotado
     if (enemy.hp <= 0) {
       this._onEnemyDefeated(enemy);
       return;
     }
 
-    // 2. Contra-ataque da criatura das sombras
+    // 2. Contra-ataque da criatura
     const dodgeChance = (skills.nevoa || 0) * 0.06;
     if (Math.random() < dodgeChance) {
-      this.floats.push({ x: 175, y: 120, text: '🌫️ Esquivou!', color: '#b7f5ec', life: 0.9 });
+      this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: '🌫️ Esquivou!', color: '#b7f5ec', life: 0.85 });
     } else {
       const taken = Math.max(1, enemy.atk - stats.def);
       this.state.gnomeHp = Math.max(0, this.state.gnomeHp - taken);
-      this.floats.push({ x: 175, y: 120, text: `-${taken}`, color: '#ff8a8a', life: 0.9 });
+      this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: `-${taken}`, color: '#ff8a8a', life: 0.85 });
     }
 
-    // 3. Poção de cura automática quando HP <= 30%
+    // 3. Poção de cura automática em <= 30% HP
     if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * 0.3) {
       if ((this.state.inventory.pocao_brilho || 0) > 0) {
         this.state.inventory.pocao_brilho -= 1;
         const healAmt = Math.round(stats.hpMax * 0.55);
         this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + healAmt);
         d.potionsUsed += 1;
-        d.log.push(`🧪 HP baixo! Usou Poção de Brilho Vital (+${healAmt} HP).`);
-        this.floats.push({ x: 175, y: 95, text: `🧪 +${healAmt} HP`, color: '#7be097', life: 1.1 });
+        d.log.push(`🧪 HP ≤30%! Usou Poção de Brilho Vital (+${healAmt} HP).`);
+        this.floats.push({ x: this.gnome.x, y: this.gnome.y - 38, text: `🧪 +${healAmt} HP`, color: '#7be097', life: 1.0 });
       }
     }
 
-    // 4. Morte -> volta à superfície perdendo 20% do loot
+    // 4. Morte -> volta perdendo 20% do loot
     if (this.state.gnomeHp <= 0) {
       this._finishExpedition(true);
     }
@@ -221,56 +343,70 @@ export class DungeonController {
 
   _onEnemyDefeated(enemy) {
     const d = this.state.dungeon;
+    this.enemies = this.enemies.filter((e) => e.id !== enemy.id);
+    this.targetEnemy = null;
     this.state.stats.dungeonWins += 1;
-    if (d.floor > (d.maxFloorReached || 0)) d.maxFloorReached = d.floor;
 
-    // Moedas modestas (foco em XP e sementes raras)
-    const goldDrop = 4 + Math.floor(d.floor * 1.8) + Math.floor(Math.random() * 4);
+    const goldDrop = enemy.isBoss
+      ? 18 + d.floor * 3
+      : 2 + Math.floor(d.floor * 0.8) + Math.floor(Math.random() * 3);
     d.lootGold += goldDrop;
     d.lootXp += enemy.xp;
 
     const leveled = grantGnomeXp(this.state, enemy.xp);
     let extra = '';
 
-    // Chance de item das sombras
-    if (Math.random() < 0.48) {
+    // Item das sombras
+    if (enemy.isBoss || Math.random() < 0.25) {
       const itemId = d.floor >= 7 ? 'po_espectro' : d.floor >= 4 ? 'cristal_raiz' : 'orvalho_sombrio';
       d.lootItems[itemId] = (d.lootItems[itemId] || 0) + 1;
-      extra += ` • +1 ${getItemMeta(itemId).emoji}`;
+      extra += ` +1 ${getItemMeta(itemId).emoji}`;
     }
 
-    // Chance de semente rara
-    if (Math.random() < 0.38) {
+    // Semente rara (garantida no chefe, chance nos lacaios)
+    if (enemy.isBoss || Math.random() < 0.16) {
       const seedId = d.floor >= 7 ? 'sombra' : d.floor >= 4 ? 'dourado' : 'lunar';
       d.lootSeeds[seedId] = (d.lootSeeds[seedId] || 0) + 1;
-      extra += ` • +1 🌱 ${MUSHROOMS[seedId].name}`;
+      extra += ` +1 🌱 ${MUSHROOMS[seedId].name}`;
     }
 
-    d.log.push(`Andar ${d.floor}: derrotou ${enemy.name} (+${enemy.xp} XP, +${goldDrop} 🪙${extra}).`);
+    if (enemy.isBoss) {
+      d.log.push(`👑 Chefe derrotado: ${enemy.name}! (+${enemy.xp} XP, +${goldDrop} 🪙${extra})`);
+    } else if (extra) {
+      d.log.push(`Derrotou ${enemy.name} (+${enemy.xp} XP, +${goldDrop} 🪙${extra}).`);
+    }
     if (leveled > 0) {
       d.log.push(`⭐ Subiu para o Nível ${this.state.gnomeLevel}! (+${leveled} Ponto de Habilidade)`);
     }
 
-    // Desce para o próximo andar
-    d.floor += 1;
-    this.descentAnim = 0.85;
-    this._spawnEnemyForFloor(d.floor);
-    saveState(this.state);
+    if (this.enemies.length === 0) {
+      d.log.push(`✅ Andar ${d.floor} limpo! Avançando para a escada do Andar ${d.floor + 1}...`);
+    }
   }
 
   syncViewerDom() {
     const d = this.state.dungeon;
     const stats = getGnomeDerivedStats(this.state);
     document.getElementById('dv-floor').textContent = d.floor;
+    document.getElementById('dv-subtitle').textContent =
+      this.enemies.length > 0
+        ? `Explorando câmara • Inimigos restantes: ${this.enemies.length}/${this.totalEnemiesInFloor}`
+        : `Andar limpo! Indo para o Andar ${d.floor + 1}...`;
+
     document.getElementById('dv-level').textContent = this.state.gnomeLevel;
     document.getElementById('dv-gnome-hp-text').textContent = `${Math.ceil(this.state.gnomeHp)}/${stats.hpMax} HP`;
     document.getElementById('dv-gnome-hp-bar').style.width = `${Math.max(0, Math.min(100, (this.state.gnomeHp / stats.hpMax) * 100))}%`;
     document.getElementById('dv-potions').textContent = this.state.inventory.pocao_brilho || 0;
 
-    if (d.enemy) {
-      document.getElementById('dv-enemy-name').textContent = `${d.enemy.emoji} ${d.enemy.name}`;
-      document.getElementById('dv-enemy-hp-text').textContent = `${Math.ceil(d.enemy.hp)}/${d.enemy.hpMax} HP`;
-      document.getElementById('dv-enemy-hp-bar').style.width = `${Math.max(0, Math.min(100, (d.enemy.hp / d.enemy.hpMax) * 100))}%`;
+    const activeEnemy = this.targetEnemy || this.enemies[0];
+    if (activeEnemy) {
+      document.getElementById('dv-enemy-name').textContent = `${activeEnemy.emoji} ${activeEnemy.name}`;
+      document.getElementById('dv-enemy-hp-text').textContent = `${Math.ceil(activeEnemy.hp)}/${activeEnemy.hpMax} HP`;
+      document.getElementById('dv-enemy-hp-bar').style.width = `${Math.max(0, Math.min(100, (activeEnemy.hp / activeEnemy.hpMax) * 100))}%`;
+    } else {
+      document.getElementById('dv-enemy-name').textContent = '🪜 Caminho livre';
+      document.getElementById('dv-enemy-hp-text').textContent = '—';
+      document.getElementById('dv-enemy-hp-bar').style.width = '0%';
     }
 
     const seedCount = Object.values(d.lootSeeds).reduce((a, b) => a + b, 0);
@@ -292,105 +428,130 @@ export class DungeonController {
     const h = this.canvas.height;
     const d = this.state.dungeon;
 
-    // Fundo de pedra profunda do poço
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0c1317');
-    grad.addColorStop(1, '#172226');
-    ctx.fillStyle = grad;
+    // Piso da câmara subterrânea do poço
+    ctx.fillStyle = '#121c1f';
     ctx.fillRect(0, 0, w, h);
 
-    // Tijolos de pedra do poço ao fundo
-    ctx.strokeStyle = 'rgba(130, 155, 160, 0.1)';
-    ctx.lineWidth = 1;
-    const offsetY = this.descentAnim > 0 ? (1 - this.descentAnim) * 40 : 0;
-    for (let y = (offsetY % 32) - 32; y < h; y += 32) {
+    // Paredes de pedra em volta
+    ctx.strokeStyle = '#2c3d42';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, w - 14, h - 14);
+
+    // Pedrinhas / trilha central
+    ctx.fillStyle = 'rgba(72, 92, 96, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(45, 42, w - 90, h - 84, 18);
+    ctx.fill();
+
+    // Passagem / escada para o próximo andar à direita
+    ctx.save();
+    ctx.fillStyle = this.enemies.length === 0 ? 'rgba(110, 196, 134, 0.28)' : 'rgba(15, 22, 24, 0.65)';
+    ctx.beginPath();
+    ctx.arc(this.exitPos.x, this.exitPos.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '22px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🪜', this.exitPos.x, this.exitPos.y + 8);
+    ctx.restore();
+
+    // Inimigos espalhados pelo andar
+    for (const e of this.enemies) {
+      const bob = Math.sin(now / 260 + e.x) * 3;
+      ctx.save();
+      ctx.translate(e.x, e.y + bob);
+
+      if (e.isBoss) {
+        ctx.fillStyle = 'rgba(224, 179, 84, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
+      ctx.ellipse(0, 14 - bob, e.isBoss ? 20 : 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = e.isBoss ? '34px serif' : '22px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.emoji, 0, 8);
+
+      // Mini barra de HP acima de cada inimigo
+      const bw = e.isBoss ? 44 : 28;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(-bw / 2, -22, bw, 4);
+      ctx.fillStyle = e.isBoss ? '#e0b354' : '#e36a6a';
+      ctx.fillRect(-bw / 2, -22, bw * Math.max(0, e.hp / e.hpMax), 4);
+      ctx.restore();
+    }
+
+    // Gnomo andando pelo andar com o cachimbo
+    const gBob = Math.abs(Math.sin(this.gnome.walkPhase)) * 3;
+    const gx = this.gnome.x;
+    const gy = this.rescueAnim > 0 ? this.gnome.y * this.rescueAnim : this.gnome.y - gBob;
+
+    if (this.rescueAnim > 0) {
+      ctx.strokeStyle = '#bfa678';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, gy);
       ctx.stroke();
     }
 
-    // Chão de pedra do andar
-    ctx.fillStyle = '#212d30';
-    ctx.fillRect(0, 185, w, 45);
-
-    // Corda do poço descendo do topo
-    ctx.strokeStyle = '#bfa678';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(165, 0);
-    ctx.lineTo(165, this.rescueAnim > 0 ? 130 * this.rescueAnim : 150);
-    ctx.stroke();
-
-    // Se está sendo resgatado no balde
-    const gnomeY = this.rescueAnim > 0 ? 150 * this.rescueAnim : 162;
-
-    // Gnomo com seu cachimbo-arma
     ctx.save();
-    ctx.translate(165, gnomeY);
+    ctx.translate(gx, gy);
     if (this.rescueAnim > 0) {
-      // Balde de madeira
       ctx.fillStyle = '#7c5533';
       ctx.beginPath();
-      ctx.roundRect(-22, -4, 44, 28, 6);
+      ctx.roundRect(-18, -2, 36, 22, 5);
       ctx.fill();
     }
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14 + gBob, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#3c7a4d';
     ctx.beginPath();
-    ctx.roundRect(-12, -8, 24, 20, 6);
+    ctx.roundRect(-9, -4, 18, 15, 5);
     ctx.fill();
     ctx.fillStyle = '#f2c9a0';
     ctx.beginPath();
-    ctx.arc(0, -14, 9, 0, Math.PI * 2);
+    ctx.arc(0, -10, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f5f5f0';
     ctx.beginPath();
-    ctx.moveTo(-8, -10);
-    ctx.lineTo(8, -10);
+    ctx.moveTo(-6, -7);
+    ctx.lineTo(6, -7);
     ctx.lineTo(0, 4);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#c84b3e';
     ctx.beginPath();
-    ctx.moveTo(-12, -18);
-    ctx.lineTo(12, -18);
-    ctx.lineTo(2, -40);
+    ctx.moveTo(-10, -13);
+    ctx.lineTo(10, -13);
+    ctx.lineTo(this.gnome.facing * 2, -30);
     ctx.closePath();
     ctx.fill();
     // Cachimbo-arma
     ctx.strokeStyle = '#8b5a2b';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(8, -10);
-    ctx.lineTo(30, -14);
+    ctx.moveTo(this.gnome.facing * 6, -8);
+    ctx.lineTo(this.gnome.facing * 20, -11);
     ctx.stroke();
     ctx.fillStyle = '#eb7c36';
     ctx.beginPath();
-    ctx.arc(32, -16, 4, 0, Math.PI * 2);
+    ctx.arc(this.gnome.facing * 21, -12, 3, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Inimigo das sombras
-    if (d.enemy && this.descentAnim <= 0.1) {
-      const bob = Math.sin(now / 260) * 5;
-      ctx.save();
-      ctx.translate(495, 152 + bob);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(0, 34 - bob, 32, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = '48px serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(d.enemy.emoji, 0, 12);
-      ctx.restore();
-    }
-
-    // Projéteis de fumaça/anéis do cachimbo
+    // Projéteis de fumaça/anéis
     for (const p of this.projectiles) {
       ctx.save();
       if (p.ring) {
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -403,8 +564,8 @@ export class DungeonController {
       ctx.restore();
     }
 
-    // Textos flutuantes de dano/cura
-    ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
+    // Textos flutuantes
+    ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     for (const f of this.floats) {
       ctx.globalAlpha = Math.max(0, f.life);
@@ -413,14 +574,17 @@ export class DungeonController {
     }
     ctx.globalAlpha = 1;
 
-    // Banner de descida de andar
     if (this.descentAnim > 0) {
       ctx.fillStyle = 'rgba(10, 16, 18, 0.72)';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#f6e7c1';
-      ctx.font = '700 22px "Fraunces", serif';
+      ctx.font = '700 20px "Fraunces", serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`Descendo para o Andar ${d.floor}...`, w / 2, h / 2);
+      ctx.fillText(
+        d.floor % 5 === 0 ? `👑 Descendo ao Andar ${d.floor} (Chefe!)` : `Descendo ao Andar ${d.floor}...`,
+        w / 2,
+        h / 2
+      );
     }
   }
 }
