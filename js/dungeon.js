@@ -1,4 +1,4 @@
-import { DUNGEON_ENEMIES, MUSHROOMS, getItemMeta, rollPetEgg } from './data.js';
+import { DUNGEON_ENEMIES, MUSHROOMS, RECIPES, getItemMeta, rollPetEgg } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, addItem, addSeed, saveState } from './state.js';
 
 const BOSS_NAMES = [
@@ -295,8 +295,21 @@ export class DungeonController {
 
     this.floats.push({ x: this.chest.x, y: this.chest.y - 24, text: `+${goldWon} 🪙`, color: '#ffe58f', life: 1.2 });
     this.floats.push({ x: this.chest.x, y: this.chest.y - 42, text: `+${seedQty} 🌱`, color: '#7be097', life: 1.2 });
+
+    // Chance de encontrar uma Receita Lendária no baú
+    let recipeMsg = '';
+    const lockedLegendaries = Object.values(RECIPES).filter(
+      (r) => r.unlockType === 'chest' && !(this.state.unlockedRecipes || []).includes(r.id)
+    );
+    if (lockedLegendaries.length > 0 && Math.random() < 0.3) {
+      const found = lockedLegendaries[Math.floor(Math.random() * lockedLegendaries.length)];
+      this.state.unlockedRecipes.push(found.id);
+      recipeMsg = ` • 📜 Receita Lendária: ${found.name}!`;
+      this.floats.push({ x: this.chest.x, y: this.chest.y - 60, text: `📜 ${found.name}!`, color: '#f5d76e', life: 1.5 });
+    }
+
     d.log.push(
-      `🧰 Baú do Andar ${d.floor}: +${goldWon} 🪙, +${seedQty} 🌱 ${MUSHROOMS[seedId].name} e +1 ${getItemMeta(itemId).emoji}!`
+      `🧰 Baú do Andar ${d.floor}: +${goldWon} 🪙, +${seedQty} 🌱 ${MUSHROOMS[seedId].name} e +1 ${getItemMeta(itemId).emoji}${recipeMsg}`
     );
   }
 
@@ -366,14 +379,14 @@ export class DungeonController {
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: `-${taken}`, color: '#ff8a8a', life: 0.85 });
     }
 
-    // 3. Poção de cura automática em <= 30% HP (nerfada em 10%)
+    // 3. Poção de Cura Pequena automática em <= 30% HP (recupera 30% de vida)
     if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * 0.3) {
       if ((this.state.inventory.pocao_brilho || 0) > 0) {
         this.state.inventory.pocao_brilho -= 1;
-        const healAmt = Math.round(stats.hpMax * 0.495);
+        const healAmt = Math.round(stats.hpMax * 0.3);
         this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + healAmt);
         d.potionsUsed += 1;
-        d.log.push(`🧪 HP ≤30%! Usou Poção de Brilho Vital (+${healAmt} HP).`);
+        d.log.push(`🧪 HP ≤30%! Usou Poção de Cura Pequena (+${healAmt} HP).`);
         this.floats.push({ x: this.gnome.x, y: this.gnome.y - 38, text: `🧪 +${healAmt} HP`, color: '#7be097', life: 1.0 });
       }
     }

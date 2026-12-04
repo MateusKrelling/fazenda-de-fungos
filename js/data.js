@@ -126,12 +126,13 @@ export const RECIPES = {
     id: 'pocao_brilho',
     category: 'potion',
     categoryLabel: 'Poção',
-    name: 'Poção de Brilho Vital',
+    name: 'Poção de Cura Pequena',
     emoji: '🧪',
+    unlockType: 'starter',
     ingredients: { brilho: 2, musgo: 1 },
     craftSeconds: 300,
     sellPrice: 52,
-    desc: 'Restaura vigor. Muito comprada por viajantes.'
+    desc: 'Recupera 30% da vida automaticamente no Poço (quando HP ≤ 30%).'
   },
   tonico_crescimento: {
     id: 'tonico_crescimento',
@@ -139,6 +140,8 @@ export const RECIPES = {
     categoryLabel: 'Poção',
     name: 'Tônico de Esporos',
     emoji: '⚗️',
+    unlockType: 'shop',
+    recipePrice: 120,
     ingredients: { brilho: 2, rubro: 1, orvalho_sombrio: 1 },
     craftSeconds: 600,
     sellPrice: 115,
@@ -151,22 +154,24 @@ export const RECIPES = {
     categoryLabel: 'Poção',
     name: 'Elixir das Sombras',
     emoji: '🍶',
+    unlockType: 'chest',
     ingredients: { sombra: 1, lunar: 1, po_espectro: 1 },
     craftSeconds: 900,
     sellPrice: 360,
     usableBuff: 'shadow_might',
-    desc: 'Alquimia rara. Pode ser usada (+50% força no Poço por 3 min).'
+    desc: 'Receita Lendária (Baús do Poço). +50% força no Poço por 3 min.'
   },
   cha_musgo: {
     id: 'cha_musgo',
     category: 'tea',
     categoryLabel: 'Chá Especial',
-    name: 'Chá de Musgo Calmante',
+    name: 'Chá Inicial de Musgo',
     emoji: '🍵',
+    unlockType: 'starter',
     ingredients: { musgo: 2 },
     craftSeconds: 300,
     sellPrice: 64,
-    desc: 'Infusão perfumada adorada na aldeia e fora dela.'
+    desc: 'Infusão inicial perfumada, adorada na aldeia e fora dela.'
   },
   infusao_lunar: {
     id: 'infusao_lunar',
@@ -174,6 +179,8 @@ export const RECIPES = {
     categoryLabel: 'Chá Especial',
     name: 'Infusão Lunar',
     emoji: '🫖',
+    unlockType: 'shop',
+    recipePrice: 180,
     ingredients: { lunar: 2, orvalho_sombrio: 1 },
     craftSeconds: 600,
     sellPrice: 215,
@@ -185,21 +192,23 @@ export const RECIPES = {
     categoryLabel: 'Chá Especial',
     name: 'Chá de Esporos Dourados',
     emoji: '☕',
+    unlockType: 'chest',
     ingredients: { dourado: 2, cristal_raiz: 1 },
     craftSeconds: 900,
     sellPrice: 340,
-    desc: 'Bebida nobre disputada por mercadores distantes.'
+    desc: 'Receita Lendária (Baús do Poço). Bebida nobre muito valorizada.'
   },
   fumo_musgo: {
     id: 'fumo_musgo',
     category: 'pipe',
     categoryLabel: 'Erva de Cachimbo',
-    name: 'Fumo de Musgo Doce',
+    name: 'Fumo-Fúngico',
     emoji: '🚬',
+    unlockType: 'starter',
     ingredients: { musgo: 1, brilho: 1 },
     craftSeconds: 300,
     sellPrice: 48,
-    desc: 'Erva leve para cachimbo com aroma de pinho e mel.'
+    desc: 'Erva inicial para cachimbo com aroma de pinho e esporos.'
   },
   fumo_nevoa: {
     id: 'fumo_nevoa',
@@ -207,6 +216,8 @@ export const RECIPES = {
     categoryLabel: 'Erva de Cachimbo',
     name: 'Fumo de Névoa da Floresta',
     emoji: '💨',
+    unlockType: 'shop',
+    recipePrice: 140,
     ingredients: { rubro: 2, musgo: 1 },
     craftSeconds: 600,
     sellPrice: 132,
@@ -218,10 +229,11 @@ export const RECIPES = {
     categoryLabel: 'Erva de Cachimbo',
     name: 'Fumo de Cinzas Sombrias',
     emoji: '🕯️',
+    unlockType: 'chest',
     ingredients: { dourado: 1, sombra: 1, orvalho_sombrio: 1 },
     craftSeconds: 900,
     sellPrice: 390,
-    desc: 'Mistura lendária para cachimbo, cobiçada por anciões.'
+    desc: 'Receita Lendária (Baús do Poço). Mistura cobiçada por anciões.'
   }
 };
 

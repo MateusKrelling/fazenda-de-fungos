@@ -228,8 +228,31 @@ function renderCraftTab(state, now = Date.now()) {
     (r) => state.craftFilter === 'all' || r.category === state.craftFilter
   );
 
+  const unlockedSet = new Set(state.unlockedRecipes || ['pocao_brilho', 'cha_musgo', 'fumo_musgo']);
   const cards = recipes
     .map((r) => {
+      const isUnlocked = unlockedSet.has(r.id);
+      if (!isUnlocked) {
+        const lockInfo =
+          r.unlockType === 'shop'
+            ? `🔒 Compre o pergaminho no Mercado (${r.recipePrice} 🪙)`
+            : '📜 Receita Lendária — encontrada nos Baús do Poço (a cada 3 andares)';
+        return `
+          <div class="item-card" style="opacity:0.72;border-style:dashed;">
+            <div class="item-card-top">
+              <div class="item-title-row">
+                <span class="item-emoji">🔒</span>
+                <div>
+                  <div class="item-name">${r.name}</div>
+                  <div class="item-sub">${lockInfo}</div>
+                </div>
+              </div>
+              <span class="tag">${r.unlockType === 'chest' ? 'Lendária' : 'Loja'}</span>
+            </div>
+          </div>
+        `;
+      }
+
       const canCraft = hasIngredients(state, r.ingredients);
       const owned = state.inventory[r.id] || 0;
       const ingHtml = Object.entries(r.ingredients)
@@ -687,11 +710,38 @@ function renderMarketTab(state) {
           })
           .join('');
 
+  const shopRecipes = Object.values(RECIPES)
+    .filter((r) => r.unlockType === 'shop' && !(state.unlockedRecipes || []).includes(r.id))
+    .map(
+      (r) => `
+        <div class="item-card">
+          <div class="item-card-top">
+            <div class="item-title-row">
+              <span class="item-emoji">📜</span>
+              <div>
+                <div class="item-name">Receita: ${r.emoji} ${r.name}</div>
+                <div class="item-sub">${r.desc}</div>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-gold" data-buy-recipe="${r.id}" ${state.gold < r.recipePrice ? 'disabled' : ''}>
+              Comprar (${r.recipePrice} 🪙)
+            </button>
+          </div>
+        </div>
+      `
+    )
+    .join('');
+
   return `
     <div class="section-header">
-      <h2 class="section-title">Loja de Sementes</h2>
+      <h2 class="section-title">Loja de Fungos</h2>
     </div>
     <div class="card-list">${shopSeeds}</div>
+    ${
+      shopRecipes
+        ? `<div class="section-header" style="margin-top:6px;"><h2 class="section-title">Pergaminhos de Receitas</h2></div><div class="card-list">${shopRecipes}</div>`
+        : ''
+    }
     <div class="section-header" style="margin-top:6px;">
       <h2 class="section-title">Vender ao Mercado Externo</h2>
     </div>
@@ -702,6 +752,9 @@ function renderMarketTab(state) {
 function bindMarketEvents(body, actions) {
   body.querySelectorAll('[data-buy-seed]').forEach((btn) => {
     btn.addEventListener('click', () => actions.buySeed(btn.dataset.buySeed));
+  });
+  body.querySelectorAll('[data-buy-recipe]').forEach((btn) => {
+    btn.addEventListener('click', () => actions.buyRecipe(btn.dataset.buyRecipe));
   });
   body.querySelectorAll('[data-sell-one]').forEach((btn) => {
     btn.addEventListener('click', () => actions.sellItem(btn.dataset.sellOne, 1));

@@ -63,6 +63,7 @@ export function createInitialState() {
     orders: [],
     buffs: [], // { id, endsAt }
     craftSlots: 2,
+    unlockedRecipes: ['pocao_brilho', 'cha_musgo', 'fumo_musgo'],
     activeCrafts: [], // [{ id, recipeId, startedAt, endsAt }]
     craftQueue: [], // [recipeId, ...]
     firstPetEggDropped: false,
@@ -114,6 +115,9 @@ export function loadState() {
       stats: { ...base.stats, ...(parsed.stats || {}) },
       dungeon: { ...base.dungeon, ...(parsed.dungeon || {}), active: false, enemy: null },
       craftSlots: Math.min(10, Math.max(2, Number(parsed.craftSlots) || 2)),
+      unlockedRecipes: Array.isArray(parsed.unlockedRecipes)
+        ? parsed.unlockedRecipes
+        : ['pocao_brilho', 'cha_musgo', 'fumo_musgo'],
       activeCrafts: Array.isArray(parsed.activeCrafts) ? parsed.activeCrafts : [],
       craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : [],
       petEggs: Array.isArray(parsed.petEggs) ? parsed.petEggs : [],

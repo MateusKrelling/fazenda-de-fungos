@@ -543,6 +543,17 @@ const actions = {
     saveState(state);
     refreshUI();
   },
+  buyRecipe: (recipeId) => {
+    const rec = RECIPES[recipeId];
+    if (!rec || rec.unlockType !== 'shop') return;
+    if ((state.unlockedRecipes || []).includes(recipeId)) return;
+    if (state.gold < rec.recipePrice) return;
+    state.gold -= rec.recipePrice;
+    state.unlockedRecipes.push(recipeId);
+    showToast(`📜 Receita desbloqueada: ${rec.emoji} ${rec.name}!`);
+    saveState(state);
+    refreshUI();
+  },
   sellItem: (itemId, mode) => {
     const have = state.inventory[itemId] || 0;
     if (have <= 0) return;
