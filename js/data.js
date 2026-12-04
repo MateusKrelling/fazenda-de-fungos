@@ -6,7 +6,7 @@ export const MUSHROOMS = {
     capColor: '#d9534f',
     spotColor: '#fff5dc',
     glowColor: 'rgba(245, 200, 105, 0.35)',
-    growSeconds: 60,
+    growSeconds: 180,
     seedPrice: 8,
     sellPrice: 14,
     yieldMin: 2,

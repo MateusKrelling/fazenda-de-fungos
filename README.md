@@ -9,7 +9,7 @@ Um jogo web de gerenciamento e aventura ambientado em uma **floresta secreta**, 
 ### 🌱 Fazenda de Fungos em Tempo Real
 - **Cultivo unificado**: cada fungo plantado gera **2 fungos** ao ser colhido.
 - **Crescimento em tempo real** (continua progredindo mesmo com a aba fechada via `localStorage`):
-  - **Cogumelo-Brilho**: 1 min
+  - **Cogumelo-Brilho**: 3 min
   - **Chapéu-de-Musgo**: 5 min
   - **Esporo-Rubro**: 10 min
   - **Fungo-Lunar**, **Névoa-Dourada** e **Cogumelo-Sombra**: espécies raras obtidas nos baús do Poço.
