@@ -36,7 +36,7 @@ export const MUSHROOMS = {
     glowColor: 'rgba(223, 116, 84, 0.38)',
     growSeconds: 600,
     seedPrice: 28,
-    sellPrice: 46,
+    sellPrice: 56,
     shopAvailable: true,
     rarity: 'Incomum',
     desc: 'Quente ao toque, muito procurado por alquimistas.'
