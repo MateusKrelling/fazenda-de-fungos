@@ -707,23 +707,23 @@ export class ForestWorld {
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(pet.x, pet.y + 2, 12, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(pet.x, pet.y + 3, 15, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const spriteId = PET_SPRITES[pet.species];
       const drawn = spriteId
-        ? drawSprite(ctx, spriteId, pet.x, pet.y - 13 - bob, 32, 32, now, { flipX: pet.facing < 0 })
+        ? drawSprite(ctx, spriteId, pet.x, pet.y - 16 - bob, 42, 42, now, { flipX: pet.facing < 0 })
         : false;
 
       if (!drawn) {
         ctx.fillStyle = '#3b5d44';
         ctx.beginPath();
-        ctx.arc(pet.x, pet.y - 12 - bob, 11, 0, Math.PI * 2);
+        ctx.arc(pet.x, pet.y - 16 - bob, 14, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = '15px sans-serif';
+        ctx.font = '18px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(pet.emoji || '🐾', pet.x, pet.y - 12 - bob);
+        ctx.fillText(pet.emoji || '🐾', pet.x, pet.y - 16 - bob);
       }
 
       if (pet.equipped) {
@@ -731,7 +731,7 @@ export class ForestWorld {
         ctx.font = '600 10px system-ui, sans-serif';
         const tw = ctx.measureText(label).width;
         const bx = pet.x - tw / 2 - 5;
-        const by = pet.y - 41 - bob;
+        const by = pet.y - 48 - bob;
         ctx.fillStyle = 'rgba(14, 24, 18, 0.78)';
         ctx.fillRect(bx, by, tw + 10, 14);
         ctx.fillStyle = '#f5d76e';
@@ -753,23 +753,23 @@ export class ForestWorld {
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
       ctx.beginPath();
-      ctx.ellipse(v.x, v.y + 3, 14, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(v.x, v.y + 4, 18, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const spriteId = CREATURE_SPRITES[v.creatureName];
       const drawn = spriteId
-        ? drawSprite(ctx, spriteId, v.x, v.y - 16 - bob, 36, 36, now, { flipX: v.facing < 0 })
+        ? drawSprite(ctx, spriteId, v.x, v.y - 20 - bob, 56, 56, now, { flipX: v.facing < 0 })
         : false;
 
       if (!drawn) {
         ctx.fillStyle = '#4e3e63';
         ctx.beginPath();
-        ctx.arc(v.x, v.y - 15 - bob, 13, 0, Math.PI * 2);
+        ctx.arc(v.x, v.y - 20 - bob, 18, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = '17px sans-serif';
+        ctx.font = '22px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(v.emoji || '🛍️', v.x, v.y - 15 - bob);
+        ctx.fillText(v.emoji || '🛍️', v.x, v.y - 20 - bob);
       }
 
       ctx.font = '600 10px system-ui, sans-serif';
@@ -777,7 +777,7 @@ export class ForestWorld {
       const bw = tw + 12;
       const bh = 16;
       const bx = v.x - bw / 2;
-      const by = v.y - 48 - bob;
+      const by = v.y - 56 - bob;
       ctx.fillStyle = 'rgba(20, 28, 22, 0.82)';
       ctx.fillRect(bx, by, bw, bh);
       ctx.strokeStyle = 'rgba(245, 215, 110, 0.45)';
