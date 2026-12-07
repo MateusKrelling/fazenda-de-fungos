@@ -1,4 +1,5 @@
 import { getActiveBuffMultipliers } from './state.js';
+import { drawSprite, PET_SPRITES, CREATURE_SPRITES } from './assets.js';
 import { WorldCamera } from './world/camera.js';
 import { NPC_HOUSES, NPC_FARMS, createInitialNpcs, updateNpcs } from './world/npcs.js';
 import { updateGnomeTasks } from './world/tasks.js';
@@ -27,6 +28,15 @@ export const STATIONS = {
   well: { x: 1320, y: 820 }, // Poço no centro da vila
   market: { x: 2240, y: 820 } // Mercado na fronteira da aldeia
 };
+
+const PET_WALK_BOUNDS = { minX: 300, maxX: 940, minY: 560, maxY: 1080 };
+
+const MARKET_WAIT_SPOTS = [
+  { x: STATIONS.market.x - 95, y: STATIONS.market.y + 55 },
+  { x: STATIONS.market.x + 10, y: STATIONS.market.y + 72 },
+  { x: STATIONS.market.x + 95, y: STATIONS.market.y + 52 },
+  { x: STATIONS.market.x - 45, y: STATIONS.market.y - 68 }
+];
 
 export function getPlotRects() {
   const rects = [];
@@ -90,6 +100,12 @@ export class ForestWorld {
     this.currentTask = null;
     this.floatingTexts = [];
     this.particles = [];
+
+    this.farmPets = [];
+    this.orderVisitors = [];
+    this.leavingVisitors = [];
+    this._syncFarmPets();
+    this._syncOrderVisitors();
 
     this._resize();
     this._bindEvents();
@@ -443,6 +459,8 @@ export class ForestWorld {
     }
 
     updateNpcs(this.npcs, dt);
+    this._updateFarmPets(dt);
+    this._updateOrderVisitors(dt, now);
 
     this.floatingTexts = this.floatingTexts.filter((t) => {
       t.y -= 26 * dt;
@@ -458,6 +476,320 @@ export class ForestWorld {
     });
 
     updateGnomeTasks(this, dt, speedMult, STATIONS);
+  }
+
+  _randomPetPoint() {
+    const { minX, maxX, minY, maxY } = PET_WALK_BOUNDS;
+    return {
+      x: minX + Math.random() * (maxX - minX),
+      y: minY + Math.random() * (maxY - minY)
+    };
+  }
+
+  _syncFarmPets() {
+    const pets = Array.isArray(this.state?.pets) ? this.state.pets : [];
+    const existingById = new Map(this.farmPets.map((p) => [p.id, p]));
+    const next = [];
+
+    for (const pet of pets) {
+      if (!pet || !pet.id) continue;
+      const species = pet.speciesName || pet.species || 'Pet';
+      const equipped = this.state.equippedPetId === pet.id;
+      const existing = existingById.get(pet.id);
+      if (existing) {
+        existing.species = species;
+        existing.emoji = pet.emoji || '🐾';
+        existing.equipped = equipped;
+        next.push(existing);
+      } else {
+        const start = this._randomPetPoint();
+        next.push({
+          id: pet.id,
+          species,
+          emoji: pet.emoji || '🐾',
+          equipped,
+          x: start.x,
+          y: start.y,
+          targetX: start.x,
+          targetY: start.y,
+          facing: Math.random() > 0.5 ? 1 : -1,
+          walkPhase: Math.random() * Math.PI * 2,
+          pauseTimer: 1 + Math.random() * 2.5,
+          speed: 34 + Math.random() * 14,
+          walking: false
+        });
+      }
+    }
+
+    this.farmPets = next;
+  }
+
+  _updateFarmPets(dt) {
+    this._syncFarmPets();
+    for (const pet of this.farmPets) {
+      if (pet.pauseTimer > 0) {
+        pet.pauseTimer -= dt;
+        pet.walking = false;
+        if (pet.pauseTimer <= 0) {
+          const dest = this._randomPetPoint();
+          pet.targetX = dest.x;
+          pet.targetY = dest.y;
+          pet.walking = true;
+        }
+        continue;
+      }
+
+      const dx = pet.targetX - pet.x;
+      const dy = pet.targetY - pet.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        pet.x = pet.targetX;
+        pet.y = pet.targetY;
+        pet.walking = false;
+        pet.pauseTimer = 2 + Math.random() * 3;
+      } else {
+        const step = Math.min(dist, pet.speed * dt);
+        pet.x += (dx / dist) * step;
+        pet.y += (dy / dist) * step;
+        if (Math.abs(dx) > 0.5) pet.facing = dx >= 0 ? 1 : -1;
+        pet.walkPhase += dt * 7;
+        pet.walking = true;
+      }
+    }
+  }
+
+  _getOrderCreatureInfo(order) {
+    const creature = order?.creature;
+    if (typeof creature === 'string') {
+      return { name: creature, emoji: '🛍️' };
+    }
+    return {
+      name: creature?.name || 'Visitante',
+      emoji: creature?.emoji || '🛍️'
+    };
+  }
+
+  _getWaitSpot(slotIndex) {
+    const idx = ((slotIndex % MARKET_WAIT_SPOTS.length) + MARKET_WAIT_SPOTS.length) % MARKET_WAIT_SPOTS.length;
+    return MARKET_WAIT_SPOTS[idx];
+  }
+
+  _syncOrderVisitors(now = Date.now()) {
+    const orders = Array.isArray(this.state?.orders) ? this.state.orders : [];
+    const existingBySlot = new Map(this.orderVisitors.map((v) => [v.slotIndex, v]));
+    const next = [];
+
+    for (let slotIndex = 0; slotIndex < orders.length; slotIndex++) {
+      const order = orders[slotIndex];
+      if (!order || (order.waitingUntil && order.waitingUntil > now)) continue;
+
+      const existing = existingBySlot.get(slotIndex);
+      if (existing && existing.orderId === order.id) {
+        next.push(existing);
+      } else {
+        const spot = this._getWaitSpot(slotIndex);
+        const info = this._getOrderCreatureInfo(order);
+        next.push({
+          slotIndex,
+          orderId: order.id || `slot_${slotIndex}`,
+          creatureName: info.name,
+          emoji: info.emoji,
+          x: spot.x,
+          y: spot.y,
+          targetX: spot.x,
+          targetY: spot.y,
+          facing: spot.x < STATIONS.market.x ? 1 : -1,
+          phase: Math.random() * Math.PI * 2,
+          speed: 68,
+          state: 'waiting'
+        });
+      }
+    }
+
+    this.orderVisitors = next;
+  }
+
+  onOrderDelivered(slotIndex, order) {
+    const idx = this.orderVisitors.findIndex((v) => v.slotIndex === slotIndex);
+    let visitor = null;
+    if (idx !== -1) {
+      [visitor] = this.orderVisitors.splice(idx, 1);
+    } else if (order) {
+      const spot = this._getWaitSpot(slotIndex);
+      const info = this._getOrderCreatureInfo(order);
+      visitor = {
+        slotIndex,
+        orderId: order.id || `slot_${slotIndex}`,
+        creatureName: info.name,
+        emoji: info.emoji,
+        x: spot.x,
+        y: spot.y,
+        facing: 1,
+        phase: Math.random() * Math.PI * 2
+      };
+    }
+
+    if (!visitor) return;
+    visitor.state = 'leaving';
+    visitor.targetX = WORLD_W + 40;
+    visitor.targetY = STATIONS.market.y;
+    visitor.speed = 74;
+    this.leavingVisitors.push(visitor);
+  }
+
+  onOrderArrived(slotIndex, order) {
+    if (!order) return;
+    this.orderVisitors = this.orderVisitors.filter((v) => v.slotIndex !== slotIndex);
+    const spot = this._getWaitSpot(slotIndex);
+    const info = this._getOrderCreatureInfo(order);
+    this.orderVisitors.push({
+      slotIndex,
+      orderId: order.id || `slot_${slotIndex}`,
+      creatureName: info.name,
+      emoji: info.emoji,
+      x: WORLD_W + 25,
+      y: STATIONS.market.y,
+      targetX: spot.x,
+      targetY: spot.y,
+      facing: -1,
+      phase: Math.random() * Math.PI * 2,
+      speed: 68,
+      state: 'arriving'
+    });
+  }
+
+  _updateOrderVisitors(dt, now) {
+    this._syncOrderVisitors(now);
+
+    for (const v of this.orderVisitors) {
+      if (v.state === 'arriving') {
+        const dx = v.targetX - v.x;
+        const dy = v.targetY - v.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 5) {
+          v.x = v.targetX;
+          v.y = v.targetY;
+          v.state = 'waiting';
+          v.facing = v.x < STATIONS.market.x ? 1 : -1;
+        } else {
+          const step = Math.min(dist, v.speed * dt);
+          v.x += (dx / dist) * step;
+          v.y += (dy / dist) * step;
+          if (Math.abs(dx) > 0.5) v.facing = dx >= 0 ? 1 : -1;
+          v.phase += dt * 7;
+        }
+      } else {
+        v.phase += dt * 2.4;
+      }
+    }
+
+    this.leavingVisitors = this.leavingVisitors.filter((v) => {
+      const dx = v.targetX - v.x;
+      const dy = v.targetY - v.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1) {
+        const step = Math.min(dist, v.speed * dt);
+        v.x += (dx / dist) * step;
+        v.y += (dy / dist) * step;
+        if (Math.abs(dx) > 0.5) v.facing = dx >= 0 ? 1 : -1;
+        v.phase += dt * 7.5;
+      }
+      return v.x < WORLD_W + 30;
+    });
+  }
+
+  _drawFarmPets(ctx, now) {
+    for (const pet of this.farmPets) {
+      const bob = pet.walking
+        ? Math.abs(Math.sin(pet.walkPhase)) * 3.5
+        : Math.sin(now / 420 + pet.walkPhase) * 1.2;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(pet.x, pet.y + 2, 12, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const spriteId = PET_SPRITES[pet.species];
+      const drawn = spriteId
+        ? drawSprite(ctx, spriteId, pet.x, pet.y - 13 - bob, 32, 32, now, { flipX: pet.facing < 0 })
+        : false;
+
+      if (!drawn) {
+        ctx.fillStyle = '#3b5d44';
+        ctx.beginPath();
+        ctx.arc(pet.x, pet.y - 12 - bob, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pet.emoji || '🐾', pet.x, pet.y - 12 - bob);
+      }
+
+      if (pet.equipped) {
+        const label = `★ ${pet.species}`;
+        ctx.font = '600 10px system-ui, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bx = pet.x - tw / 2 - 5;
+        const by = pet.y - 41 - bob;
+        ctx.fillStyle = 'rgba(14, 24, 18, 0.78)';
+        ctx.fillRect(bx, by, tw + 10, 14);
+        ctx.fillStyle = '#f5d76e';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, pet.x, by + 7.5);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawOrderVisitors(ctx, now) {
+    const all = [...this.orderVisitors, ...this.leavingVisitors].sort((a, b) => a.y - b.y);
+    for (const v of all) {
+      const moving = v.state === 'arriving' || v.state === 'leaving';
+      const bob = moving ? Math.abs(Math.sin(v.phase)) * 3.5 : Math.sin(v.phase) * 1.4;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(v.x, v.y + 3, 14, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const spriteId = CREATURE_SPRITES[v.creatureName];
+      const drawn = spriteId
+        ? drawSprite(ctx, spriteId, v.x, v.y - 16 - bob, 36, 36, now, { flipX: v.facing < 0 })
+        : false;
+
+      if (!drawn) {
+        ctx.fillStyle = '#4e3e63';
+        ctx.beginPath();
+        ctx.arc(v.x, v.y - 15 - bob, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = '17px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(v.emoji || '🛍️', v.x, v.y - 15 - bob);
+      }
+
+      ctx.font = '600 10px system-ui, sans-serif';
+      const tw = ctx.measureText(v.creatureName).width;
+      const bw = tw + 12;
+      const bh = 16;
+      const bx = v.x - bw / 2;
+      const by = v.y - 48 - bob;
+      ctx.fillStyle = 'rgba(20, 28, 22, 0.82)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = 'rgba(245, 215, 110, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = '#f5e6b3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(v.creatureName, v.x, by + bh / 2 + 0.5);
+
+      ctx.restore();
+    }
   }
 
   render(now) {
@@ -491,6 +823,9 @@ export class ForestWorld {
     for (const npc of this.npcs) {
       drawGnomeCharacter(ctx, npc.x, npc.y, npc.facing, npc.phase, npc.hat, npc.tunic, npc.name, false, now);
     }
+
+    this._drawFarmPets(ctx, now);
+    this._drawOrderVisitors(ctx, now);
 
     if (!this.gnome.inWell) {
       drawGnomeCharacter(

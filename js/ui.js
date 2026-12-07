@@ -219,7 +219,7 @@ export function renderHud(state, world, now) {
     (state.inventory[state.daily.order.itemId] || 0) >= state.daily.order.qty
       ? 1
       : 0;
-  const readyOrders = state.orders.filter((o) => (state.inventory[o.itemId] || 0) >= o.qty).length + dailyReady;
+  const readyOrders = state.orders.filter((o) => o && !o.waitingUntil && (state.inventory[o.itemId] || 0) >= o.qty).length + dailyReady;
   const badge = document.getElementById('orders-badge');
   if (badge) {
     badge.textContent = readyOrders;
@@ -836,6 +836,23 @@ function renderOrdersTab(state, now = Date.now()) {
 
   const cards = state.orders
     .map((ord) => {
+      if (ord.waitingUntil) {
+        const remSec = Math.max(0, (ord.waitingUntil - now) / 1000);
+        return html`
+          <div class="item-card">
+            <div class="item-card-top">
+              <div class="item-title-row">
+                <span class="item-emoji">${iconOrEmoji('fazenda-ui-pergaminho-pedido', '🧭', 26)}</span>
+                <div>
+                  <div class="item-name">Viajante a caminho pela Fronteira...</div>
+                  <div class="item-sub">Novo pedido chegando em breve</div>
+                </div>
+              </div>
+              <span class="tag" data-live-countdown="${ord.waitingUntil}" data-live-prefix="⏳ ">⏳ ${formatTime(remSec)}</span>
+            </div>
+          </div>
+        `;
+      }
       const meta = getItemMeta(ord.itemId);
       const have = state.inventory[ord.itemId] || 0;
       const canDeliver = have >= ord.qty;

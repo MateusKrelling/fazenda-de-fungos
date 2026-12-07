@@ -390,13 +390,16 @@ function deliverOrder(orderId) {
   const idx = state.orders.findIndex((o) => o.id === orderId);
   if (idx === -1) return;
   const ord = state.orders[idx];
+  if (!ord || ord.waitingUntil) return;
   if ((state.inventory[ord.itemId] || 0) < ord.qty) return;
 
-  // Bug 1: gera o próximo pedido ANTES de debitar o inventário para nunca deixar estado pela metade
-  const nextOrder = generateOrder(state);
-
   state.inventory[ord.itemId] -= ord.qty;
-  state.orders.splice(idx, 1, nextOrder);
+  world.onOrderDelivered?.(idx, ord);
+  const now = Date.now();
+  state.orders.splice(idx, 1, {
+    id: `wait_${now}_${idx}`,
+    waitingUntil: now + 60000
+  });
 
   world.enqueueTask({
     type: 'order',
@@ -429,7 +432,26 @@ function deliverOrder(orderId) {
     }
   });
 
+  persistState();
   refreshUI();
+}
+
+function updateWaitingOrders(now = Date.now()) {
+  let arrived = false;
+  for (let i = 0; i < state.orders.length; i++) {
+    const ord = state.orders[i];
+    if (ord && ord.waitingUntil && now >= ord.waitingUntil) {
+      const next = generateOrder(state);
+      state.orders[i] = next;
+      world.onOrderArrived?.(i, next);
+      arrived = true;
+    }
+  }
+  if (arrived) {
+    persistState();
+    refreshUI();
+  }
+  return arrived;
 }
 
 function deliverDailyOrder() {
@@ -829,6 +851,7 @@ function handleReturnToGame() {
     world.flushPendingTasks();
   }
   ensureDailyOrder(state, now);
+  updateWaitingOrders(now);
   updateCraft(now);
   catchUpDungeonIfBehind(now, 0.25);
   if (state.autoHarvest && !state.dungeon.active) {
@@ -889,6 +912,7 @@ function frame(ts) {
 setInterval(() => {
   const now = Date.now();
   const dailyChanged = ensureDailyOrder(state, now);
+  updateWaitingOrders(now);
   updateCraft(now);
 
   // Mantém o Poço avançando em tempo real mesmo quando a aba está em segundo plano (rAF pausado)
@@ -917,6 +941,7 @@ setInterval(() => persistState(), SAVE_INTERVAL_MS);
 
 // Resumo "Bem-vindo de volta" ao recarregar após >= 5 min fora
 const startupNow = Date.now();
+updateWaitingOrders(startupNow);
 const offlineCraftsCompleted = updateCraft(startupNow, { silent: true });
 const awaySeconds = hadExistingSave && loadedLastSavedAt ? Math.floor((startupNow - loadedLastSavedAt) / 1000) : 0;
 if (hadExistingSave && awaySeconds >= 300) {

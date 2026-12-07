@@ -353,7 +353,25 @@ export function migrateAndSanitizeState(parsed, options = {}) {
     gnomeSkills,
     inventory: cleanInventory,
     plots,
-    orders: Array.isArray(data.orders) && data.orders.length > 0 ? data.orders : [],
+    orders: Array.isArray(data.orders)
+      ? data.orders
+          .filter((o) => {
+            if (!o || typeof o !== 'object') return false;
+            const wu = Number(o.waitingUntil);
+            if (Number.isFinite(wu) && wu > 0) return true;
+            return typeof o.itemId === 'string' && Number.isFinite(Number(o.qty));
+          })
+          .map((o) => {
+            const wu = Number(o.waitingUntil);
+            if (Number.isFinite(wu) && wu > 0) {
+              return {
+                id: typeof o.id === 'string' ? o.id : `wait_${Date.now()}`,
+                waitingUntil: wu
+              };
+            }
+            return o;
+          })
+      : [],
     buffs: Array.isArray(data.buffs)
       ? data.buffs.filter((b) => b && typeof b === 'object' && BUFF_DEFS[b.id] && Number.isFinite(Number(b.endsAt)))
       : [],
