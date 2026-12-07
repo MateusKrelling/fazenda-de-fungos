@@ -680,8 +680,10 @@ document.addEventListener('visibilitychange', () => {
     const elapsedSec = hiddenAt ? (now - hiddenAt) / 1000 : 0;
     hiddenAt = null;
 
-    // Conclui tarefas pendentes do gnomo, alquimia e combate do Poço no tempo decorrido
-    world.flushPendingTasks();
+    // Conclui tarefas pendentes do gnomo apenas se o jogador ficou fora tempo suficiente (>= 8s)
+    if (elapsedSec >= 8) {
+      world.flushPendingTasks();
+    }
     updateCraft(now);
     if (elapsedSec > 0.5) {
       dungeonCtrl.catchUpOffline(elapsedSec, now);
@@ -692,13 +694,20 @@ document.addEventListener('visibilitychange', () => {
           queueHarvest(p.index);
         }
       }
-      world.flushPendingTasks();
+      if (elapsedSec >= 8) {
+        world.flushPendingTasks();
+      }
     }
     persistState();
     refreshUI();
   }
 });
-window.addEventListener('pagehide', () => persistState());
+function flushAndPersistOnExit() {
+  world.flushPendingTasks();
+  persistState();
+}
+window.addEventListener('pagehide', flushAndPersistOnExit);
+window.addEventListener('beforeunload', flushAndPersistOnExit);
 
 // Loop de animação (60fps) + tick de jogo (500ms)
 let lastFrame = performance.now();

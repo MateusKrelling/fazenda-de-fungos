@@ -7,8 +7,8 @@ export const MUSHROOMS = {
     spotColor: '#fff5dc',
     glowColor: 'rgba(245, 200, 105, 0.35)',
     growSeconds: 180,
-    seedPrice: 8,
-    sellPrice: 14,
+    seedPrice: 14,
+    sellPrice: 12,
     shopAvailable: true,
     rarity: 'Comum',
     desc: 'Cresce rápido sob a sombra das samambaias.'
@@ -21,8 +21,8 @@ export const MUSHROOMS = {
     spotColor: '#c9f2cc',
     glowColor: 'rgba(110, 196, 134, 0.3)',
     growSeconds: 300,
-    seedPrice: 16,
-    sellPrice: 26,
+    seedPrice: 28,
+    sellPrice: 24,
     shopAvailable: true,
     rarity: 'Comum',
     desc: 'Aromático e macio, base perfeita para chás e fumo.'
@@ -35,8 +35,8 @@ export const MUSHROOMS = {
     spotColor: '#ffd6a5',
     glowColor: 'rgba(223, 116, 84, 0.38)',
     growSeconds: 600,
-    seedPrice: 28,
-    sellPrice: 56,
+    seedPrice: 58,
+    sellPrice: 52,
     shopAvailable: true,
     rarity: 'Incomum',
     desc: 'Quente ao toque, muito procurado por alquimistas.'
@@ -49,8 +49,8 @@ export const MUSHROOMS = {
     spotColor: '#d4fffb',
     glowColor: 'rgba(88, 201, 185, 0.45)',
     growSeconds: 900,
-    seedPrice: 55,
-    sellPrice: 82,
+    seedPrice: 95,
+    sellPrice: 88,
     shopAvailable: false,
     rarity: 'Raro (Poço)',
     desc: 'Sementes encontradas no Poço. Brilha com luz azulada.'
@@ -63,7 +63,7 @@ export const MUSHROOMS = {
     spotColor: '#fff4c2',
     glowColor: 'rgba(224, 179, 84, 0.5)',
     growSeconds: 1200,
-    seedPrice: 90,
+    seedPrice: 145,
     sellPrice: 135,
     shopAvailable: false,
     rarity: 'Raro (Poço)',
@@ -77,7 +77,7 @@ export const MUSHROOMS = {
     spotColor: '#b7d4e8',
     glowColor: 'rgba(130, 175, 210, 0.45)',
     growSeconds: 1800,
-    seedPrice: 140,
+    seedPrice: 220,
     sellPrice: 210,
     shopAvailable: false,
     rarity: 'Épico (Poço)',
@@ -119,7 +119,7 @@ export const RECIPES = {
     unlockType: 'starter',
     ingredients: { brilho: 2, musgo: 1 },
     craftSeconds: 300,
-    sellPrice: 52,
+    sellPrice: 68,
     desc: 'Recupera 30% da vida automaticamente no Poço (quando HP ≤ 30%).'
   },
   tonico_crescimento: {
@@ -145,7 +145,7 @@ export const RECIPES = {
     unlockType: 'chest',
     ingredients: { sombra: 1, lunar: 1, po_espectro: 1 },
     craftSeconds: 900,
-    sellPrice: 360,
+    sellPrice: 520,
     usableBuff: 'shadow_might',
     desc: 'Receita Lendária (Baús do Poço). +50% força no Poço por 3 min.'
   },
@@ -274,7 +274,7 @@ export const RECIPES = {
     unlockType: 'chest',
     ingredients: { dourado: 2, sombra: 1, po_espectro: 1 },
     craftSeconds: 1500,
-    sellPrice: 520,
+    sellPrice: 760,
     usableBuff: 'fast_grow',
     desc: 'Receita Lendária (Baús do Poço). Essência pura das árvores antigas.'
   },
@@ -327,7 +327,7 @@ export const RECIPES = {
     unlockType: 'chest',
     ingredients: { sombra: 2, lunar: 1, po_espectro: 1 },
     craftSeconds: 1500,
-    sellPrice: 495,
+    sellPrice: 800,
     desc: 'Receita Lendária (Baús do Poço). Infusão rara de sabor inesquecível.'
   },
   // +4 Ervas de Fumo

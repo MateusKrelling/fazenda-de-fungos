@@ -260,9 +260,8 @@ export class ForestWorld {
       { passive: false }
     );
 
-    this.canvas.addEventListener('click', (e) => {
-      if (this.drag.moved) return;
-      const pos = this.screenToWorld(e.clientX, e.clientY);
+    const handlePointInteraction = (clientX, clientY) => {
+      const pos = this.screenToWorld(clientX, clientY);
 
       for (const r of this.plotRects) {
         if (pos.x >= r.x && pos.x <= r.x + r.w && pos.y >= r.y && pos.y <= r.y + r.h) {
@@ -281,7 +280,102 @@ export class ForestWorld {
       if (Math.hypot(pos.x - STATIONS.market.x, pos.y - STATIONS.market.y) < 62) {
         this.callbacks.onOpenMenu('orders');
       }
+    };
+
+    this.canvas.addEventListener('click', (e) => {
+      if (this.drag.moved) return;
+      handlePointInteraction(e.clientX, e.clientY);
     });
+
+    const touchState = {
+      mode: 'none',
+      moved: false,
+      startX: 0,
+      startY: 0,
+      camStartX: 0,
+      camStartY: 0,
+      pinchStartDist: 1,
+      pinchStartZoom: this.cam.zoom
+    };
+
+    this.canvas.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          touchState.mode = 'pan';
+          touchState.moved = false;
+          touchState.startX = t.clientX;
+          touchState.startY = t.clientY;
+          touchState.camStartX = this.cam.x;
+          touchState.camStartY = this.cam.y;
+        } else if (e.touches.length === 2) {
+          const [t1, t2] = e.touches;
+          touchState.mode = 'pinch';
+          touchState.moved = true;
+          touchState.pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          touchState.pinchStartZoom = this.cam.zoom;
+        }
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+        if (touchState.mode === 'pan' && e.touches.length === 1) {
+          const t = e.touches[0];
+          const dx = t.clientX - touchState.startX;
+          const dy = t.clientY - touchState.startY;
+          if (Math.hypot(dx, dy) >= 8) touchState.moved = true;
+          this.cam.x = touchState.camStartX - dx / this.cam.zoom;
+          this.cam.y = touchState.camStartY - dy / this.cam.zoom;
+          this.cam.clamp();
+        } else if (touchState.mode === 'pinch' && e.touches.length === 2) {
+          const [t1, t2] = e.touches;
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const nextZoom = touchState.pinchStartZoom * (dist / touchState.pinchStartDist);
+          this.cam.zoom = Math.min(this.cam.maxZoom, Math.max(this.cam.minZoom, nextZoom));
+          this.cam.clamp();
+        }
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchend',
+      (e) => {
+        e.preventDefault();
+        if (touchState.mode === 'pan' && !touchState.moved && e.touches.length === 0 && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          handlePointInteraction(t.clientX, t.clientY);
+        }
+        if (e.touches.length === 1) {
+          const t = e.touches[0];
+          touchState.mode = 'pan';
+          touchState.moved = true;
+          touchState.startX = t.clientX;
+          touchState.startY = t.clientY;
+          touchState.camStartX = this.cam.x;
+          touchState.camStartY = this.cam.y;
+        } else if (e.touches.length === 0) {
+          touchState.mode = 'none';
+        }
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchcancel',
+      (e) => {
+        e.preventDefault();
+        touchState.mode = 'none';
+        touchState.moved = false;
+      },
+      { passive: false }
+    );
   }
 
   enqueueTask(task) {

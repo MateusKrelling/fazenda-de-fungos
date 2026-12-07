@@ -68,6 +68,7 @@ html, body {
   height: 100%;
   display: block;
   cursor: grab;
+  touch-action: none;
 }
 
 #world-canvas:active {
@@ -697,6 +698,8 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 400px;
+  max-height: 92dvh;
+  overflow-y: auto;
   background: var(--panel-surface);
   border: 3px solid var(--border-gold);
   border-radius: 4px;
@@ -732,6 +735,8 @@ html, body {
 /* Live Dungeon Well Viewer */
 .dungeon-modal-card {
   width: min(720px, calc(100vw - 24px));
+  max-height: 92dvh;
+  overflow-y: auto;
   background: var(--panel-surface);
   border: 3px solid var(--border-gold);
   border-radius: 4px;
@@ -866,6 +871,47 @@ html, body {
 }
 
 @media (max-width: 720px) {
+  .hud-top {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+  .hud-brand,
+  .hud-stats,
+  .hud-controls {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .brand-emblem {
+    width: 28px;
+    height: 28px;
+  }
+  .brand-title {
+    font-size: 0.85rem;
+  }
+  .hud-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .buffs-bar {
+    top: 108px;
+    left: 8px;
+    right: 8px;
+  }
+  .menu-drawer {
+    top: 108px;
+    left: 8px;
+    right: 8px;
+    bottom: 112px;
+    width: auto;
+  }
+  .toast-container {
+    bottom: 132px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+  }
   .dv-bars { grid-template-columns: 1fr; }
   .dock-label { display: none; }
   .hud-brand .brand-subtitle { display: none; }
