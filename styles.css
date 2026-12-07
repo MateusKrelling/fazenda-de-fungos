@@ -41,6 +41,15 @@ html, body {
   user-select: none;
 }
 
+.px-icon {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  vertical-align: middle;
+  object-fit: contain;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
 .game-viewport {
   position: relative;
   width: 100vw;

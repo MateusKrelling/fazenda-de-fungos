@@ -314,7 +314,7 @@ export class ForestWorld {
     drawMushroomHouse(ctx, STATIONS.home.x, STATIONS.home.y, '#c4453a', 'Sua Casa', now);
     const isWorkingAlchemy = this.currentTask?.type === 'craft' && this.gnome.state === 'working';
     drawAlchemyBench(ctx, STATIONS.alchemy, isWorkingAlchemy, now);
-    drawMarketStall(ctx, STATIONS.market);
+    drawMarketStall(ctx, STATIONS.market, now);
     drawDungeonWell(ctx, STATIONS.well, this.state.dungeon.active, now);
     drawPlayerPlots(ctx, this.plotRects, this.state.plots, this.hoveredPlot, now);
 
@@ -338,7 +338,7 @@ export class ForestWorld {
       );
     }
 
-    drawTrees(ctx, this.trees);
+    drawTrees(ctx, this.trees, now);
     drawParticlesAndTexts(ctx, this.particles, this.floatingTexts);
     drawFireflies(ctx, this.fireflies);
 

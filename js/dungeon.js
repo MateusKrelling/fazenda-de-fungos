@@ -1,5 +1,6 @@
 import { DUNGEON_ENEMIES, MUSHROOMS, RECIPES, getItemMeta, rollPetEgg } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, settleExpedition, saveState } from './state.js';
+import { drawSprite, ENEMY_SPRITES } from './assets.js';
 import {
   DEATH_LOOT_KEEP_RATIO,
   RESCUE_LOOT_KEEP_RATIO,
@@ -508,66 +509,51 @@ export class DungeonController {
 
     // Baú do tesouro a cada 3 andares
     if (this.chest) {
-      ctx.save();
-      if (!this.chest.opened) {
-        ctx.fillStyle = 'rgba(224, 179, 84, 0.25)';
-        ctx.beginPath();
-        ctx.arc(this.chest.x, this.chest.y, 24, 0, Math.PI * 2);
-        ctx.fill();
+      const chestId = this.chest.opened ? 'bau-tesouro-aberto' : 'fazenda-bau-tesouro';
+      if (!drawSprite(ctx, chestId, this.chest.x, this.chest.y, 44, 44, now)) {
+        ctx.save();
+        ctx.globalAlpha = this.chest.opened ? 0.45 : 1;
+        ctx.font = '24px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🧰', this.chest.x, this.chest.y + 8);
+        ctx.restore();
       }
-      ctx.globalAlpha = this.chest.opened ? 0.45 : 1;
-      ctx.font = '24px serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🧰', this.chest.x, this.chest.y + 8);
-      ctx.restore();
     }
 
     // Passagem / escada para o próximo andar à direita
-    ctx.save();
-    ctx.fillStyle = this.enemies.length === 0 ? 'rgba(110, 196, 134, 0.28)' : 'rgba(15, 22, 24, 0.65)';
-    ctx.beginPath();
-    ctx.arc(this.exitPos.x, this.exitPos.y, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '22px serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🪜', this.exitPos.x, this.exitPos.y + 8);
-    ctx.restore();
-
-    // Inimigos espalhados pelo andar
-    for (const e of this.enemies) {
-      const bob = Math.sin(now / 260 + e.x) * 3;
+    if (!drawSprite(ctx, 'escada-masmorra', this.exitPos.x, this.exitPos.y, 44, 44, now)) {
       ctx.save();
-      ctx.translate(e.x, e.y + bob);
-
-      if (e.isBoss) {
-        ctx.fillStyle = 'rgba(224, 179, 84, 0.22)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 28, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(0, 14 - bob, e.isBoss ? 20 : 12, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = e.isBoss ? '34px serif' : '22px serif';
+      ctx.font = '22px serif';
       ctx.textAlign = 'center';
-      ctx.fillText(e.emoji, 0, 8);
-
-      // Mini barra de HP acima de cada inimigo
-      const bw = e.isBoss ? 44 : 28;
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(-bw / 2, -22, bw, 4);
-      ctx.fillStyle = e.isBoss ? '#e0b354' : '#e36a6a';
-      ctx.fillRect(-bw / 2, -22, bw * Math.max(0, e.hp / e.hpMax), 4);
+      ctx.fillText('🪜', this.exitPos.x, this.exitPos.y + 8);
       ctx.restore();
     }
 
+    // Inimigos e Chefes espalhados pelo andar
+    for (const e of this.enemies) {
+      const spriteId = ENEMY_SPRITES[e.name];
+      const size = e.isBoss ? 68 : 44;
+      const drew = spriteId && drawSprite(ctx, spriteId, e.x, e.y, size, size, now);
+
+      if (!drew) {
+        ctx.save();
+        ctx.font = e.isBoss ? '34px serif' : '22px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(e.emoji, e.x, e.y + 8);
+        ctx.restore();
+      }
+
+      const bw = e.isBoss ? 48 : 30;
+      const by = e.y - (e.isBoss ? 38 : 24);
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(e.x - bw / 2, by, bw, 4);
+      ctx.fillStyle = e.isBoss ? '#e0b354' : '#e36a6a';
+      ctx.fillRect(e.x - bw / 2, by, bw * Math.max(0, e.hp / e.hpMax), 4);
+    }
+
     // Gnomo andando pelo andar com o cachimbo
-    const gBob = Math.abs(Math.sin(this.gnome.walkPhase)) * 3;
     const gx = this.gnome.x;
-    const gy = this.rescueAnim > 0 ? this.gnome.y * this.rescueAnim : this.gnome.y - gBob;
+    const gy = this.rescueAnim > 0 ? this.gnome.y * this.rescueAnim : this.gnome.y;
 
     if (this.rescueAnim > 0) {
       ctx.strokeStyle = '#bfa678';
@@ -576,71 +562,27 @@ export class DungeonController {
       ctx.moveTo(gx, 0);
       ctx.lineTo(gx, gy);
       ctx.stroke();
+      drawSprite(ctx, 'balde-resgate-poco', gx, gy + 6, 48, 48, now);
     }
 
-    ctx.save();
-    ctx.translate(gx, gy);
-    if (this.rescueAnim > 0) {
-      ctx.fillStyle = '#7c5533';
+    if (!drawSprite(ctx, 'fazenda-gnomo-heroi', gx, gy - 4, 52, 52, now, { flipX: this.gnome.facing < 0 })) {
+      ctx.fillStyle = '#c84b3e';
       ctx.beginPath();
-      ctx.roundRect(-18, -2, 36, 22, 5);
+      ctx.arc(gx, gy - 10, 10, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.beginPath();
-    ctx.ellipse(0, 14 + gBob, 11, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#3c7a4d';
-    ctx.beginPath();
-    ctx.roundRect(-9, -4, 18, 15, 5);
-    ctx.fill();
-    ctx.fillStyle = '#f2c9a0';
-    ctx.beginPath();
-    ctx.arc(0, -10, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f5f5f0';
-    ctx.beginPath();
-    ctx.moveTo(-6, -7);
-    ctx.lineTo(6, -7);
-    ctx.lineTo(0, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#c84b3e';
-    ctx.beginPath();
-    ctx.moveTo(-10, -13);
-    ctx.lineTo(10, -13);
-    ctx.lineTo(this.gnome.facing * 2, -30);
-    ctx.closePath();
-    ctx.fill();
-    // Cachimbo-arma
-    ctx.strokeStyle = '#8b5a2b';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(this.gnome.facing * 6, -8);
-    ctx.lineTo(this.gnome.facing * 20, -11);
-    ctx.stroke();
-    ctx.fillStyle = '#eb7c36';
-    ctx.beginPath();
-    ctx.arc(this.gnome.facing * 21, -12, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
 
     // Projéteis de fumaça/anéis
     for (const p of this.projectiles) {
-      ctx.save();
-      if (p.ring) {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
+      const pSize = p.ring ? 28 : 18;
+      if (!drawSprite(ctx, p.ring ? 'skill-anel-fumaca' : 'projetil-fumaca', p.x, p.y, pSize, pSize, now)) {
+        ctx.save();
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // Textos flutuantes

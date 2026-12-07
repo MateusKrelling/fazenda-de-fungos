@@ -19,6 +19,19 @@ import {
   getCraftSlotCost
 } from './state.js';
 import { html, raw, escapeHtml } from './utils/html.js';
+import {
+  uiSpriteImg,
+  MUSHROOM_SPRITES,
+  ITEM_SPRITES,
+  PET_SPRITES,
+  CREATURE_SPRITES,
+  SKILL_SPRITES
+} from './assets.js';
+
+function iconOrEmoji(spriteId, fallbackEmoji, size = 22) {
+  const img = spriteId ? uiSpriteImg(spriteId, size) : '';
+  return img ? raw(img) : fallbackEmoji;
+}
 
 export function formatTime(sec) {
   const s = Math.max(0, Math.ceil(sec));
@@ -80,7 +93,7 @@ export function renderQuickSeeds(state, onSelectSeed) {
     const qty = state.inventory[m.id] || 0;
     const btn = document.createElement('button');
     btn.className = `seed-chip ${state.selectedSeed === m.id ? 'active' : ''} ${qty === 0 ? 'empty' : ''}`;
-    btn.innerHTML = html`${m.emoji} ${m.name} <strong>(${qty})</strong>`;
+    btn.innerHTML = html`${iconOrEmoji(MUSHROOM_SPRITES[m.id], m.emoji, 18)} ${m.name} <strong>(${qty})</strong>`;
     btn.title = `${m.desc} • Cresce em ${formatTime(m.growSeconds)} (planta 1 → colhe 2)`;
     btn.addEventListener('click', () => onSelectSeed(m.id));
     container.appendChild(btn);
@@ -343,7 +356,7 @@ function renderCraftTab(state, now = Date.now()) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">${r.emoji}</span>
+              <span class="item-emoji">${iconOrEmoji(ITEM_SPRITES[r.id], r.emoji, 28)}</span>
               <div>
                 <div class="item-name">${r.name}</div>
                 <div class="item-sub">${r.desc}</div>
@@ -435,7 +448,7 @@ function renderGnomeTab(state, now) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">${sk.emoji}</span>
+              <span class="item-emoji">${iconOrEmoji(SKILL_SPRITES[sk.id], sk.emoji, 26)}</span>
               <div>
                 <div class="item-name">${sk.name} (${lvl}/${sk.maxLevel})</div>
                 <div class="item-sub">${sk.desc}</div>
@@ -564,7 +577,7 @@ function renderPetsTab(state, now) {
               <div class="item-card">
                 <div class="item-card-top">
                   <div class="item-title-row">
-                    <span class="item-emoji">${pet.emoji}</span>
+                    <span class="item-emoji">${iconOrEmoji(PET_SPRITES[pet.speciesName], pet.emoji, 28)}</span>
                     <div>
                       <div class="item-name">${pet.speciesName} <span class="tag tag-gold">Rank ${pet.rank}</span></div>
                       <div class="item-sub">Bônus: +${r.atkBonus} ATQ • +${r.hpBonus} HP</div>
@@ -649,7 +662,7 @@ function renderOrdersTab(state) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">${ord.creature.emoji}</span>
+              <span class="item-emoji">${iconOrEmoji(CREATURE_SPRITES[ord.creature.name], ord.creature.emoji, 28)}</span>
               <div>
                 <div class="item-name">${ord.creature.name}</div>
                 <div class="item-sub">${ord.creature.title}</div>
@@ -693,7 +706,7 @@ function renderMarketTab(state) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">${m.emoji}</span>
+              <span class="item-emoji">${iconOrEmoji(MUSHROOM_SPRITES[m.id], m.emoji, 26)}</span>
               <div>
                 <div class="item-name">${m.name}</div>
                 <div class="item-sub">Cresce em ${formatTime(m.growSeconds)} (colhe 2) • Estoque: ${owned}</div>
@@ -719,7 +732,7 @@ function renderMarketTab(state) {
               <div class="item-card">
                 <div class="item-card-top">
                   <div class="item-title-row">
-                    <span class="item-emoji">${meta.emoji}</span>
+                    <span class="item-emoji">${iconOrEmoji(ITEM_SPRITES[id], meta.emoji, 26)}</span>
                     <div>
                       <div class="item-name">${meta.name} (x${qty})</div>
                       <div class="item-sub">Venda direta: ${meta.sellPrice} 🪙 cada</div>
