@@ -1,6 +1,7 @@
 import { DUNGEON_ENEMIES, MUSHROOMS, RECIPES, getItemMeta, rollPetEgg } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, settleExpedition, saveState } from './state.js';
-import { drawSprite, ENEMY_SPRITES } from './assets.js';
+import { drawSprite, ENEMY_SPRITES, uiSpriteImg } from './assets.js';
+import { html, raw } from './utils/html.js';
 import {
   DEATH_LOOT_KEEP_RATIO,
   RESCUE_LOOT_KEEP_RATIO,
@@ -460,19 +461,20 @@ export class DungeonController {
 
     const activeEnemy = this.targetEnemy || this.enemies[0];
     if (activeEnemy) {
-      document.getElementById('dv-enemy-name').textContent = `${activeEnemy.emoji} ${activeEnemy.name}`;
+      const enemySprite = ENEMY_SPRITES[activeEnemy.name];
+      const enemyIcon = enemySprite ? raw(uiSpriteImg(enemySprite, 18)) : activeEnemy.emoji;
+      document.getElementById('dv-enemy-name').innerHTML = html`${enemyIcon} ${activeEnemy.name}`;
       document.getElementById('dv-enemy-hp-text').textContent = `${Math.ceil(activeEnemy.hp)}/${activeEnemy.hpMax} HP`;
       document.getElementById('dv-enemy-hp-bar').style.width = `${Math.max(0, Math.min(100, (activeEnemy.hp / activeEnemy.hpMax) * 100))}%`;
     } else {
-      document.getElementById('dv-enemy-name').textContent = '🪜 Caminho livre';
+      document.getElementById('dv-enemy-name').innerHTML = html`${raw(uiSpriteImg('escada-masmorra', 18))} Caminho livre`;
       document.getElementById('dv-enemy-hp-text').textContent = '—';
       document.getElementById('dv-enemy-hp-bar').style.width = '0%';
     }
 
     const seedCount = Object.values(d.lootSeeds).reduce((a, b) => a + b, 0);
     const itemCount = Object.values(d.lootItems).reduce((a, b) => a + b, 0);
-    document.getElementById('dv-loot-summary').textContent =
-      `Loot: ${d.lootGold} 🪙 • ${d.lootXp} XP • ${seedCount} 🌱 • ${itemCount} 📦`;
+    document.getElementById('dv-loot-summary').innerHTML = html`Loot: ${d.lootGold} ${raw(uiSpriteImg('fazenda-ui-moeda-ouro', 14))} • ${d.lootXp} ${raw(uiSpriteImg('ui-icone-estrela-xp', 14))} XP • ${seedCount} ${raw(uiSpriteImg('ui-icone-canteiros', 14))} • ${itemCount} ${raw(uiSpriteImg('fazenda-bau-tesouro', 14))}`;
 
     const logEl = document.getElementById('dv-log');
     if (logEl) {

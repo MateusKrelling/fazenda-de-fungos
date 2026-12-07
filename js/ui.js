@@ -205,15 +205,15 @@ function renderFarmTab(state, now) {
         const cost = getPlotUnlockCost(p.index);
         return html`
           <div class="plot-mini locked" data-action="plot-click" data-arg="${p.index}">
-            <div class="item-name">🔒 Canteiro ${p.index + 1}</div>
-            <div class="item-sub">Desbloquear: ${cost} 🪙</div>
+            <div class="item-name">${iconOrEmoji('ui-icone-cadeado', '🔒', 16)} Canteiro ${p.index + 1}</div>
+            <div class="item-sub">Desbloquear: ${cost} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)}</div>
           </div>
         `;
       }
       if (!p.mushroomId) {
         return html`
           <div class="plot-mini" data-action="plot-click" data-arg="${p.index}">
-            <div class="item-name">🌱 Vazio #${p.index + 1}</div>
+            <div class="item-name">${iconOrEmoji('ui-icone-canteiros', '🌱', 16)} Vazio #${p.index + 1}</div>
             <div class="item-sub">${p.pendingAction === 'plant' ? 'Gnomo a caminho...' : 'Clique p/ plantar'}</div>
           </div>
         `;
@@ -230,7 +230,7 @@ function renderFarmTab(state, now) {
 
       return html`
         <div class="plot-mini ${ready ? 'ready' : ''}" data-action="plot-click" data-arg="${p.index}">
-          <div class="item-name">${m.emoji} ${m.name}</div>
+          <div class="item-name">${iconOrEmoji(MUSHROOM_SPRITES[p.mushroomId], m.emoji, 18)} ${m.name}</div>
           ${subHtml}
           <div class="progress-track">
             <div class="progress-fill" data-live-progress="1" data-live-start="${p.plantedAt}" data-live-end="${p.readyAt}" style="width:${prog}%"></div>
@@ -249,8 +249,8 @@ function renderFarmTab(state, now) {
     </div>
     <p class="muted-text">Você administra as plantações e o gnomo caminha sozinho para plantar e colher em tempo real.</p>
     <div class="card-actions">
-      <button class="btn btn-primary" data-action="plant-all">🌱 Plantar vazios</button>
-      <button class="btn btn-gold" data-action="harvest-all">🍄 Colher prontos</button>
+      <button class="btn btn-primary" data-action="plant-all">${iconOrEmoji('ui-icone-canteiros', '🌱', 16)} Plantar vazios</button>
+      <button class="btn btn-gold" data-action="harvest-all">${iconOrEmoji('fazenda-cogumelo-brilho', '🍄', 16)} Colher prontos</button>
     </div>
     <div class="plots-grid">${raw(plotsHtml)}</div>
   `;
@@ -258,10 +258,10 @@ function renderFarmTab(state, now) {
 
 function renderCraftTab(state, now = Date.now()) {
   const filters = [
-    { id: 'all', label: 'Todos' },
-    { id: 'potion', label: '🧪 Poções' },
-    { id: 'tea', label: '🍵 Chás' },
-    { id: 'pipe', label: '💨 Erva de Cachimbo' }
+    { id: 'all', sprite: null, emoji: '', label: 'Todos' },
+    { id: 'potion', sprite: 'fazenda-ui-pocao-cura', emoji: '🧪', label: 'Poções' },
+    { id: 'tea', sprite: 'fazenda-ui-cha-especial', emoji: '🍵', label: 'Chás' },
+    { id: 'pipe', sprite: 'fazenda-ui-cachimbo', emoji: '💨', label: 'Erva de Cachimbo' }
   ];
 
   const slotCost = getCraftSlotCost(state);
@@ -279,7 +279,7 @@ function renderCraftTab(state, now = Date.now()) {
             return html`
               <div class="item-card">
                 <div class="item-card-top">
-                  <div class="item-name">🔥 ${rec?.emoji || '⚗️'} ${rec?.name || ''}</div>
+                  <div class="item-name">${iconOrEmoji(ITEM_SPRITES[job.recipeId], rec?.emoji || '⚗️', 18)} ${rec?.name || ''}</div>
                   <span class="tag tag-moss" data-live-countdown="${job.endsAt}">${formatTime(remSec)}</span>
                 </div>
                 <div class="progress-track">
@@ -294,13 +294,13 @@ function renderCraftTab(state, now = Date.now()) {
     state.craftQueue.length > 0
       ? html`
         <div class="item-card">
-          <div class="item-name">📋 Fila de espera (${state.craftQueue.length})</div>
+          <div class="item-name">${iconOrEmoji('fazenda-ui-pergaminho-pedido', '📋', 16)} Fila de espera (${state.craftQueue.length})</div>
           <div class="ingredients-row">
             ${raw(
               state.craftQueue
                 .map((rid, i) => {
                   const rec = RECIPES[rid];
-                  return html`<span class="ing-pill">#${i + 1} ${rec?.emoji || ''} ${rec?.name || rid}</span>`;
+                  return html`<span class="ing-pill">#${i + 1} ${iconOrEmoji(ITEM_SPRITES[rid], rec?.emoji || '', 14)} ${rec?.name || rid}</span>`;
                 })
                 .join('')
             )}
@@ -317,18 +317,18 @@ function renderCraftTab(state, now = Date.now()) {
   const cards = recipes
     .map((r) => {
       if (!unlockedSet.has(r.id)) {
-        const lockInfo =
+        const lockInfoHtml =
           r.unlockType === 'shop'
-            ? `🔒 Compre o pergaminho no Mercado (${r.recipePrice} 🪙)`
-            : '📜 Receita Lendária — encontrada nos Baús do Poço (a cada 3 andares)';
+            ? html`${iconOrEmoji('ui-icone-cadeado', '🔒', 14)} Compre o pergaminho no Mercado (${r.recipePrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})`
+            : html`${iconOrEmoji('pergaminho-receita', '📜', 14)} Receita Lendária — encontrada nos Baús do Poço (a cada 3 andares)`;
         return html`
           <div class="item-card" style="opacity:0.72;border-style:dashed;">
             <div class="item-card-top">
               <div class="item-title-row">
-                <span class="item-emoji">🔒</span>
+                <span class="item-emoji">${iconOrEmoji('ui-icone-cadeado', '🔒', 24)}</span>
                 <div>
                   <div class="item-name">${r.name}</div>
-                  <div class="item-sub">${lockInfo}</div>
+                  <div class="item-sub">${raw(lockInfoHtml)}</div>
                 </div>
               </div>
               <span class="tag">${r.unlockType === 'chest' ? 'Lendária' : 'Loja'}</span>
@@ -343,7 +343,7 @@ function renderCraftTab(state, now = Date.now()) {
         .map(([id, qty]) => {
           const meta = getItemMeta(id);
           const have = state.inventory[id] || 0;
-          return html`<span class="ing-pill ${have >= qty ? 'ok' : 'missing'}">${meta.emoji} ${meta.name}: ${have}/${qty}</span>`;
+          return html`<span class="ing-pill ${have >= qty ? 'ok' : 'missing'}">${iconOrEmoji(ITEM_SPRITES[id] || MUSHROOM_SPRITES[id], meta.emoji, 16)} ${meta.name}: ${have}/${qty}</span>`;
         })
         .join('');
 
@@ -366,11 +366,11 @@ function renderCraftTab(state, now = Date.now()) {
           </div>
           <div class="ingredients-row">${raw(ingHtml)}</div>
           <div class="card-actions">
-            <span class="muted-text">Valor base: ${r.sellPrice} 🪙 • ⏳ ${formatTime(r.craftSeconds)}</span>
+            <span class="muted-text">Valor base: ${r.sellPrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)} • ⏳ ${formatTime(r.craftSeconds)}</span>
             <div style="display:flex;gap:6px;">
               ${raw(useBtn)}
               <button class="btn btn-sm btn-primary" data-action="craft" data-arg="${r.id}" ${raw(canCraft ? '' : 'disabled')}>
-                ${state.activeCrafts.length >= state.craftSlots ? '🥣 Macerar (Fila)' : '🥣 Macerar & Preparar'}
+                ${iconOrEmoji('fazenda-pilao-alquimia', '🥣', 16)} ${state.activeCrafts.length >= state.craftSlots ? 'Macerar (Fila)' : 'Macerar & Preparar'}
               </button>
             </div>
           </div>
@@ -380,7 +380,7 @@ function renderCraftTab(state, now = Date.now()) {
     .join('');
 
   const expandBtn = canExpand
-    ? html`<button class="btn btn-sm btn-gold" data-action="expand-craft-slot" ${raw(state.gold < slotCost ? 'disabled' : '')}>➕ +1 Espaço (${slotCost} 🪙)</button>`
+    ? html`<button class="btn btn-sm btn-gold" data-action="expand-craft-slot" ${raw(state.gold < slotCost ? 'disabled' : '')}>+1 Espaço (${slotCost} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})</button>`
     : '<span class="tag tag-moss">Máximo</span>';
 
   return html`
@@ -394,7 +394,7 @@ function renderCraftTab(state, now = Date.now()) {
         filters
           .map(
             (f) =>
-              html`<button class="filter-pill ${state.craftFilter === f.id ? 'active' : ''}" data-action="craft-filter" data-arg="${f.id}">${f.label}</button>`
+              html`<button class="filter-pill ${state.craftFilter === f.id ? 'active' : ''}" data-action="craft-filter" data-arg="${f.id}">${f.sprite ? iconOrEmoji(f.sprite, f.emoji, 16) : ''} ${f.label}</button>`
           )
           .join('')
       )}
@@ -500,11 +500,11 @@ function renderPetsTab(state, now) {
       <div class="item-card">
         <div class="item-card-top">
           <div>
-            <div class="item-name">🥚 Incubadora de Ovos</div>
+            <div class="item-name">${iconOrEmoji('fazenda-incubadora-ovos', '🥚', 20)} Incubadora de Ovos</div>
             <div class="item-sub">Choca até ${INCUBATOR_SLOTS} ovos por vez em tempo real (não pode ser melhorada).</div>
           </div>
           <button class="btn btn-sm btn-gold" data-action="buy-incubator" ${raw(state.gold < INCUBATOR_COST ? 'disabled' : '')}>
-            Comprar (${INCUBATOR_COST} 🪙)
+            Comprar (${INCUBATOR_COST} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
           </button>
         </div>
       </div>
@@ -520,12 +520,12 @@ function renderPetsTab(state, now) {
               const ready = now >= egg.endsAt;
               const remSec = Math.max(0, (egg.endsAt - now) / 1000);
               const rightPart = ready
-                ? html`<button class="btn btn-sm btn-primary" data-action="hatch-egg" data-arg="${egg.id}">🐣 Chocar!</button>`
+                ? html`<button class="btn btn-sm btn-primary" data-action="hatch-egg" data-arg="${egg.id}">${iconOrEmoji('ui-icone-pets', '🐣', 16)} Chocar!</button>`
                 : `<span class="tag tag-moss" data-live-countdown="${egg.endsAt}" data-live-prefix="⏳ ">⏳ ${escapeHtml(formatTime(remSec))}</span>`;
               return html`
                 <div class="item-card">
                   <div class="item-card-top">
-                    <div class="item-name">🥚 Ovo Rank ${egg.rank}</div>
+                    <div class="item-name">${iconOrEmoji('ovo-pet-misterioso', '🥚', 18)} Ovo Rank ${egg.rank}</div>
                     ${raw(rightPart)}
                   </div>
                   <div class="progress-track">
@@ -554,11 +554,11 @@ function renderPetsTab(state, now) {
               <div class="item-card">
                 <div class="item-card-top">
                   <div>
-                    <div class="item-name">🥚 Ovo Misterioso — Rank ${egg.rank}</div>
+                    <div class="item-name">${iconOrEmoji('ovo-pet-misterioso', '🥚', 18)} Ovo Misterioso — Rank ${egg.rank}</div>
                     <div class="item-sub">Tempo de incubação: ${formatTime(egg.hatchSeconds)}</div>
                   </div>
                   <button class="btn btn-sm btn-primary" data-action="incubate-egg" data-arg="${egg.id}" ${raw(canIncubate ? '' : 'disabled')}>
-                    🔥 Incubar
+                    Incubar
                   </button>
                 </div>
               </div>
@@ -593,7 +593,7 @@ function renderPetsTab(state, now) {
           .join('');
 
   const lockBanner = !unlocked
-    ? '<div class="item-card"><p class="muted-text">🔒 Chegue ao <strong>Andar 20</strong> do Poço e derrote o chefão para desbloquear seu primeiro Ovo de Pet (100% garantido na 1ª vez)!</p></div>'
+    ? html`<div class="item-card"><p class="muted-text">${iconOrEmoji('ui-icone-cadeado', '🔒', 16)} Chegue ao <strong>Andar 20</strong> do Poço e derrote o chefão para desbloquear seu primeiro Ovo de Pet (100% garantido na 1ª vez)!</p></div>`
     : '';
 
   return html`
@@ -618,23 +618,23 @@ function renderDungeonTab(state, now) {
   return html`
     <div class="item-card">
       <div class="item-card-top">
-        <div class="item-name">🕳️ Poço das Sombras</div>
+        <div class="item-name">${iconOrEmoji('ui-icone-poco', '🕳️', 20)} Poço das Sombras</div>
         <span class="tag tag-gold">Recorde: Andar ${state.dungeon.maxFloorReached || 0}</span>
       </div>
       <p class="muted-text">
         Desça andar por andar derrotando sombras com seu cachimbo para ganhar <strong>XP</strong> e abrir <strong>baús</strong> a cada 3 andares.
       </p>
       <div class="ingredients-row">
-        <span class="ing-pill ok">❤️ HP: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</span>
-        <span class="ing-pill ok">🚬 ATQ: ${stats.atk}</span>
-        <span class="ing-pill ${potions > 0 ? 'ok' : 'missing'}">🧪 Poções (auto ≤30%): ${potions}</span>
+        <span class="ing-pill ok">${iconOrEmoji('ui-icone-coracao', '❤️', 16)} HP: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</span>
+        <span class="ing-pill ok">${iconOrEmoji('fazenda-ui-cachimbo', '🚬', 16)} ATQ: ${stats.atk}</span>
+        <span class="ing-pill ${potions > 0 ? 'ok' : 'missing'}">${iconOrEmoji('pocao-cura-pequena', '🧪', 16)} Poções (auto ≤30%): ${potions}</span>
       </div>
       <p class="muted-text">
         • Ao morrer: volta perdendo <strong>20% do loot</strong>.<br/>
         • Pedir socorro: outro gnomo te puxa no <strong>balde</strong> sem perder loot!
       </p>
       <button class="btn btn-primary" data-action="enter-well" ${raw(state.dungeon.active ? 'disabled' : '')}>
-        🕳️ Entrar no Poço (Acompanhar Descida)
+        ${iconOrEmoji('ui-icone-poco', '🕳️', 18)} Entrar no Poço (Acompanhar Descida)
       </button>
     </div>
 
@@ -649,13 +649,13 @@ function renderOrdersTab(state) {
       const meta = getItemMeta(ord.itemId);
       const have = state.inventory[ord.itemId] || 0;
       const canDeliver = have >= ord.qty;
-      let bonusText = '';
+      let bonusHtml = '';
       if (ord.bonus?.type === 'buff') {
         const b = BUFF_DEFS[ord.bonus.id];
-        bonusText = `${b.emoji} Buff: ${b.name}`;
+        bonusHtml = html`${b.emoji} Buff: ${b.name}`;
       } else if (ord.bonus?.type === 'seed') {
         const s = MUSHROOMS[ord.bonus.id];
-        bonusText = `🌱 +${ord.bonus.qty} ${s.name}`;
+        bonusHtml = html`${iconOrEmoji(MUSHROOM_SPRITES[ord.bonus.id] || 'ui-icone-canteiros', '🌱', 16)} +${ord.bonus.qty} ${s.name}`;
       }
 
       return html`
@@ -668,18 +668,18 @@ function renderOrdersTab(state) {
                 <div class="item-sub">${ord.creature.title}</div>
               </div>
             </div>
-            <span class="tag tag-gold">+${ord.goldReward} 🪙</span>
+            <span class="tag tag-gold">+${ord.goldReward} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)}</span>
           </div>
           <div class="ingredients-row">
             <span class="ing-pill ${canDeliver ? 'ok' : 'missing'}">
-              Pedido: ${meta.emoji} ${meta.name} (${have}/${ord.qty})
+              Pedido: ${iconOrEmoji(ITEM_SPRITES[ord.itemId] || MUSHROOM_SPRITES[ord.itemId], meta.emoji, 16)} ${meta.name} (${have}/${ord.qty})
             </span>
-            ${raw(bonusText ? html`<span class="ing-pill ok">${bonusText}</span>` : '')}
+            ${raw(bonusHtml ? html`<span class="ing-pill ok">${raw(bonusHtml)}</span>` : '')}
           </div>
           <div class="card-actions">
             <button class="btn btn-sm" data-action="order-skip" data-arg="${ord.id}">🔄 Novo pedido</button>
             <button class="btn btn-sm btn-primary" data-action="order-deliver" data-arg="${ord.id}" ${raw(canDeliver ? '' : 'disabled')}>
-              📦 Entregar
+              ${iconOrEmoji('fazenda-bau-tesouro', '📦', 16)} Entregar
             </button>
           </div>
         </div>
@@ -713,7 +713,7 @@ function renderMarketTab(state) {
               </div>
             </div>
             <button class="btn btn-sm btn-gold" data-action="buy-seed" data-arg="${m.id}" ${raw(state.gold < m.seedPrice ? 'disabled' : '')}>
-              Comprar (${m.seedPrice} 🪙)
+              Comprar (${m.seedPrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
             </button>
           </div>
         </div>
@@ -735,12 +735,12 @@ function renderMarketTab(state) {
                     <span class="item-emoji">${iconOrEmoji(ITEM_SPRITES[id], meta.emoji, 26)}</span>
                     <div>
                       <div class="item-name">${meta.name} (x${qty})</div>
-                      <div class="item-sub">Venda direta: ${meta.sellPrice} 🪙 cada</div>
+                      <div class="item-sub">Venda direta: ${meta.sellPrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)} cada</div>
                     </div>
                   </div>
                   <div style="display:flex;gap:6px;">
                     <button class="btn btn-sm" data-action="sell-one" data-arg="${id}">Vender 1</button>
-                    <button class="btn btn-sm btn-gold" data-action="sell-all" data-arg="${id}">Tudo (${meta.sellPrice * qty} 🪙)</button>
+                    <button class="btn btn-sm btn-gold" data-action="sell-all" data-arg="${id}">Tudo (${meta.sellPrice * qty} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})</button>
                   </div>
                 </div>
               </div>
@@ -755,14 +755,14 @@ function renderMarketTab(state) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">📜</span>
+              <span class="item-emoji">${iconOrEmoji('pergaminho-receita', '📜', 26)}</span>
               <div>
-                <div class="item-name">Receita: ${r.emoji} ${r.name}</div>
+                <div class="item-name">Receita: ${iconOrEmoji(ITEM_SPRITES[r.id], r.emoji, 18)} ${r.name}</div>
                 <div class="item-sub">${r.desc}</div>
               </div>
             </div>
             <button class="btn btn-sm btn-gold" data-action="buy-recipe" data-arg="${r.id}" ${raw(state.gold < r.recipePrice ? 'disabled' : '')}>
-              Comprar (${r.recipePrice} 🪙)
+              Comprar (${r.recipePrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
             </button>
           </div>
         </div>

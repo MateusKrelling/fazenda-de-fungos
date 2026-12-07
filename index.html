@@ -67,7 +67,7 @@
           <strong id="gnome-action-text">Passeando</strong>
         </div>
         <div class="stat-pill" id="stat-queue" title="Tarefas na fila do gnomo">
-          <span>📋</span>
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-ui-pergaminho-pedido/fazenda-ui-pergaminho-pedido.png" alt="" width="16" height="16" />
           <strong id="queue-count">0</strong>
           <span class="stat-label">Fila</span>
         </div>
@@ -151,7 +151,10 @@
           </h2>
           <p class="muted-text" id="dv-subtitle">O gnomo luta usando seu cachimbo mágico</p>
         </div>
-        <button class="btn btn-gold" id="btn-rescue-bucket">🪣 Pedir Socorro (Balde)</button>
+        <button class="btn btn-gold" id="btn-rescue-bucket">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/balde-resgate-poco/balde-resgate-poco.gif" alt="" width="18" height="18" />
+          Pedir Socorro (Balde)
+        </button>
       </div>
 
       <canvas id="dungeon-canvas" width="680" height="230"></canvas>
@@ -166,16 +169,19 @@
             <span id="dv-gnome-hp-text">60/60 HP</span>
           </div>
           <div class="progress-track"><div class="progress-fill" id="dv-gnome-hp-bar" style="width:100%"></div></div>
-          <div class="muted-text">🧪 Poções de Cura (auto ≤30%): <strong id="dv-potions">0</strong></div>
+          <div class="muted-text">
+            <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/pocao-cura-pequena/pocao-cura-pequena.gif" alt="" width="16" height="16" />
+            Poções de Cura (auto ≤30%): <strong id="dv-potions">0</strong>
+          </div>
         </div>
 
         <div class="dv-unit">
           <div class="section-header">
-            <strong id="dv-enemy-name">🕷️ Sombra</strong>
+            <strong id="dv-enemy-name">Sombra</strong>
             <span id="dv-enemy-hp-text">30/30 HP</span>
           </div>
           <div class="progress-track"><div class="progress-fill hp" id="dv-enemy-hp-bar" style="width:100%"></div></div>
-          <div class="muted-text" id="dv-loot-summary">Loot: 0 🪙 • 0 XP</div>
+          <div class="muted-text" id="dv-loot-summary">Loot: 0 Ouro • 0 XP</div>
         </div>
       </div>
 

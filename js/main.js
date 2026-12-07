@@ -37,6 +37,8 @@ import {
   updatePanelLive,
   showToast
 } from './ui.js';
+import { uiSpriteImg } from './assets.js';
+import { html, raw } from './utils/html.js';
 
 // Referências DOM no topo do módulo
 const canvas = document.getElementById('world-canvas');
@@ -60,13 +62,13 @@ let state = loadState({
 const plotRects = getPlotRects();
 
 const MENU_TITLES = {
-  farm: '🌱 Canteiros da Clareira',
-  gnome: '🧙‍♂️ Gnomo — Status & Habilidades',
-  pets: '🐾 Companheiros Animais & Incubadora',
-  craft: '⚗️ Alquimia, Chás & Cachimbo',
-  dungeon: '🕳️ Masmorra do Poço',
-  orders: '📜 Pedidos das Criaturas',
-  market: '🛒 Mercado Externo & Fungos'
+  farm: { icon: 'ui-icone-canteiros', text: 'Canteiros da Clareira' },
+  gnome: { icon: 'fazenda-gnomo-heroi', text: 'Gnomo — Status & Habilidades' },
+  pets: { icon: 'ui-icone-pets', text: 'Companheiros Animais & Incubadora' },
+  craft: { icon: 'fazenda-pilao-alquimia', text: 'Alquimia, Chás & Cachimbo' },
+  dungeon: { icon: 'ui-icone-poco', text: 'Masmorra do Poço' },
+  orders: { icon: 'fazenda-ui-pergaminho-pedido', text: 'Pedidos das Criaturas' },
+  market: { icon: 'ui-icone-mercado', text: 'Mercado Externo & Fungos' }
 };
 
 let openMenu = null;
@@ -130,7 +132,10 @@ function setOpenMenu(menu) {
   }
 
   state.activeTab = openMenu;
-  drawerTitle.textContent = MENU_TITLES[openMenu] || 'Menu';
+  const titleMeta = MENU_TITLES[openMenu];
+  drawerTitle.innerHTML = titleMeta
+    ? html`${raw(uiSpriteImg(titleMeta.icon, 22))} ${titleMeta.text}`
+    : 'Menu';
   menuDrawer.classList.remove('hidden');
   refreshUI();
 }
