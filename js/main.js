@@ -514,18 +514,28 @@ const actions = {
   },
   deliverOrder,
   skipOrder: (orderId) => {
+    const ORDER_SKIP_COOLDOWN_MS = 30000;
+    const now = Date.now();
+    const remainingMs = ORDER_SKIP_COOLDOWN_MS - (now - (state.lastOrderSkipAt || 0));
+    if (remainingMs > 0) {
+      showToast(`⏳ Aguarde ${Math.ceil(remainingMs / 1000)}s para trocar de pedido novamente.`);
+      return;
+    }
     const idx = state.orders.findIndex((o) => o.id === orderId);
     if (idx !== -1) {
       state.orders[idx] = generateOrder(state);
+      state.lastOrderSkipAt = now;
       persistState();
       refreshUI();
     }
   },
-  buySeed: (seedId) => {
+  buySeed: (seedId, qty = 1) => {
     const m = MUSHROOMS[seedId];
-    if (!m || state.gold < m.seedPrice) return;
-    state.gold -= m.seedPrice;
-    addSeed(state, seedId, 1);
+    const count = Math.max(1, Math.floor(Number(qty) || 1));
+    const totalCost = m ? m.seedPrice * count : 0;
+    if (!m || state.gold < totalCost) return;
+    state.gold -= totalCost;
+    addSeed(state, seedId, count);
     persistState();
     refreshUI();
   },
@@ -584,6 +594,7 @@ window.addEventListener('keydown', (e) => {
     setOpenMenu(null);
     settingsModal.classList.add('hidden');
     closeConfirmDialog();
+    if (mortarCtrl.active) mortarCtrl.close();
   }
 });
 

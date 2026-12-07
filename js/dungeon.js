@@ -27,6 +27,11 @@ const BOSS_NAMES = [
   { name: 'Golem de Pedra e Musgo', emoji: '🗿' }
 ];
 
+const HEAL_POTIONS = [
+  { id: 'pocao_brilho', healRatio: SMALL_POTION_HEAL_RATIO, name: 'Poção de Cura Pequena', emoji: '🧪' },
+  { id: 'pocao_cura_media', healRatio: 0.55, name: 'Poção de Cura Média', emoji: '❤️‍🩹' }
+];
+
 export class DungeonController {
   constructor(state, callbacks, rng = Math.random) {
     this.state = state;
@@ -36,7 +41,7 @@ export class DungeonController {
     this.ctx = this.canvas?.getContext('2d');
     this.viewer = document.getElementById('dungeon-viewer');
 
-    this.gnome = { x: 65, y: 120, facing: 1, walkPhase: 0 };
+    this.gnome = { x: 65, y: 120, facing: 1, walkPhase: 0, hitFlash: 0 };
     this.exitPos = { x: 625, y: 120 };
     this.chest = null; // { x, y, opened } a cada CHEST_EVERY_N_FLOORS andares
     this.enemies = [];
@@ -108,7 +113,8 @@ export class DungeonController {
         hp: Math.round(tpl.baseHp * scale * 1.44),
         hpMax: Math.round(tpl.baseHp * scale * 1.44),
         atk: Math.round(tpl.baseAtk * (1 + (floor - 1) * 0.16) * 1.32),
-        xp: Math.max(1, Math.round(tpl.xp * (1 + (floor - 1) * 0.2) * 0.75))
+        xp: Math.max(1, Math.round(tpl.xp * (1 + (floor - 1) * 0.2) * 0.75)),
+        hitFlash: 0
       });
     }
 
@@ -124,7 +130,8 @@ export class DungeonController {
         hp: Math.round(115 * scale * 1.32),
         hpMax: Math.round(115 * scale * 1.32),
         atk: Math.round(14 * (1 + (floor - 1) * 0.17) * 1.26),
-        xp: Math.max(1, Math.round(85 * (1 + (floor - 1) * 0.22) * 0.75))
+        xp: Math.max(1, Math.round(85 * (1 + (floor - 1) * 0.22) * 0.75)),
+        hitFlash: 0
       });
       this.state.dungeon.log.push(`👑 Andar ${floor} (Chefe): 6 criaturas e ${bossTpl.name} aguardam!`);
     } else {
@@ -203,11 +210,20 @@ export class DungeonController {
   update(dt, now) {
     if (!this.state.dungeon.active) return;
 
+    this.gnome.hitFlash = Math.max(0, (this.gnome.hitFlash || 0) - dt);
+    for (const e of this.enemies) {
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+    }
+
     this.projectiles = this.projectiles.filter((p) => {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      return p.life > 0;
+      if (p.life <= 0) {
+        if (p.onImpact) p.onImpact();
+        return false;
+      }
+      return true;
     });
     this.floats = this.floats.filter((f) => {
       f.y -= 26 * dt;
@@ -303,7 +319,8 @@ export class DungeonController {
     this.chest.opened = true;
     const d = this.state.dungeon;
 
-    const goldWon = CHEST_GOLD_MIN + Math.floor(this.rng() * (CHEST_GOLD_MAX - CHEST_GOLD_MIN + 1));
+    const baseGold = CHEST_GOLD_MIN + Math.floor(this.rng() * (CHEST_GOLD_MAX - CHEST_GOLD_MIN + 1));
+    const goldWon = Math.round(baseGold * (1 + (d.floor - 1) * 0.15));
     const seedQty = CHEST_SEED_MIN + Math.floor(this.rng() * (CHEST_SEED_MAX - CHEST_SEED_MIN + 1));
     const seedId = d.floor >= 9 ? 'sombra' : d.floor >= 6 ? 'dourado' : 'lunar';
     const itemId = d.floor >= 9 ? 'po_espectro' : d.floor >= 6 ? 'cristal_raiz' : 'orvalho_sombrio';
@@ -346,31 +363,39 @@ export class DungeonController {
     const dx = enemy.x - this.gnome.x;
     const dy = enemy.y - this.gnome.y;
     const dist = Math.max(1, Math.hypot(dx, dy));
+    const projSpeed = 640;
+    const flightTime = Math.min(0.14, dist / projSpeed);
+
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    let burn = 0;
+    if ((skills.brasa || 0) > 0 && enemy.hp > 0) {
+      burn = skills.brasa * 3;
+      enemy.hp = Math.max(0, enemy.hp - burn);
+    }
+
     this.projectiles.push({
       x: this.gnome.x + this.gnome.facing * 14,
       y: this.gnome.y - 10,
-      vx: (dx / dist) * 320,
-      vy: (dy / dist) * 320,
+      vx: (dx / dist) * projSpeed,
+      vy: (dy / dist) * projSpeed,
       color: isRing ? '#7ef5dc' : '#dcebe3',
       radius: isRing ? 10 : 5,
       ring: isRing,
-      life: Math.min(0.45, dist / 320)
+      life: flightTime,
+      onImpact: () => {
+        enemy.hitFlash = 0.12;
+        this.floats.push({
+          x: enemy.x,
+          y: enemy.y - 24,
+          text: isRing ? `💨 -${dmg}!` : `-${dmg}`,
+          color: isRing ? '#8bfce3' : '#fff0c2',
+          life: 0.85
+        });
+        if (burn > 0) {
+          this.floats.push({ x: enemy.x + 16, y: enemy.y - 12, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.8 });
+        }
+      }
     });
-
-    enemy.hp = Math.max(0, enemy.hp - dmg);
-    this.floats.push({
-      x: enemy.x,
-      y: enemy.y - 24,
-      text: isRing ? `💨 -${dmg}!` : `-${dmg}`,
-      color: isRing ? '#8bfce3' : '#fff0c2',
-      life: 0.85
-    });
-
-    if ((skills.brasa || 0) > 0 && enemy.hp > 0) {
-      const burn = skills.brasa * 3;
-      enemy.hp = Math.max(0, enemy.hp - burn);
-      this.floats.push({ x: enemy.x + 16, y: enemy.y - 12, text: `🔥 -${burn}`, color: '#ff9c6e', life: 0.8 });
-    }
 
     if ((skills.sopro_esporos || 0) > 0) {
       const heal = Math.max(1, Math.round(dmg * skills.sopro_esporos * 0.036));
@@ -389,17 +414,19 @@ export class DungeonController {
     } else {
       const taken = Math.max(1, enemy.atk - stats.def);
       this.state.gnomeHp = Math.max(0, this.state.gnomeHp - taken);
+      this.gnome.hitFlash = 0.12;
       this.floats.push({ x: this.gnome.x, y: this.gnome.y - 24, text: `-${taken}`, color: '#ff8a8a', life: 0.85 });
     }
 
     if (this.state.gnomeHp > 0 && this.state.gnomeHp <= stats.hpMax * AUTO_POTION_HP_THRESHOLD) {
-      if ((this.state.inventory.pocao_brilho || 0) > 0) {
-        this.state.inventory.pocao_brilho -= 1;
-        const healAmt = Math.round(stats.hpMax * SMALL_POTION_HEAL_RATIO);
+      const potion = HEAL_POTIONS.find((p) => (this.state.inventory[p.id] || 0) > 0);
+      if (potion) {
+        this.state.inventory[potion.id] -= 1;
+        const healAmt = Math.round(stats.hpMax * potion.healRatio);
         this.state.gnomeHp = Math.min(stats.hpMax, this.state.gnomeHp + healAmt);
         d.potionsUsed += 1;
-        d.log.push(`🧪 HP ≤30%! Usou Poção de Cura Pequena (+${healAmt} HP).`);
-        this.floats.push({ x: this.gnome.x, y: this.gnome.y - 38, text: `🧪 +${healAmt} HP`, color: '#7be097', life: 1.0 });
+        d.log.push(`${potion.emoji} HP ≤30%! Usou ${potion.name} (+${healAmt} HP).`);
+        this.floats.push({ x: this.gnome.x, y: this.gnome.y - 38, text: `${potion.emoji} +${healAmt} HP`, color: '#7be097', life: 1.0 });
       }
     }
 
@@ -457,7 +484,10 @@ export class DungeonController {
     document.getElementById('dv-level').textContent = this.state.gnomeLevel;
     document.getElementById('dv-gnome-hp-text').textContent = `${Math.ceil(this.state.gnomeHp)}/${stats.hpMax} HP`;
     document.getElementById('dv-gnome-hp-bar').style.width = `${Math.max(0, Math.min(100, (this.state.gnomeHp / stats.hpMax) * 100))}%`;
-    document.getElementById('dv-potions').textContent = this.state.inventory.pocao_brilho || 0;
+    document.getElementById('dv-potions').textContent = HEAL_POTIONS.reduce(
+      (sum, p) => sum + (this.state.inventory[p.id] || 0),
+      0
+    );
 
     const activeEnemy = this.targetEnemy || this.enemies[0];
     if (activeEnemy) {
@@ -540,15 +570,18 @@ export class DungeonController {
     for (const e of this.enemies) {
       const spriteId = ENEMY_SPRITES[e.name];
       const size = e.isBoss ? 68 : 44;
+      ctx.save();
+      if (e.hitFlash > 0) {
+        ctx.filter = 'brightness(2.4)';
+      }
       const drew = spriteId && drawSprite(ctx, spriteId, e.x, e.y, size, size, now);
 
       if (!drew) {
-        ctx.save();
         ctx.font = e.isBoss ? '34px serif' : '22px serif';
         ctx.textAlign = 'center';
         ctx.fillText(e.emoji, e.x, e.y + 8);
-        ctx.restore();
       }
+      ctx.restore();
 
       const bw = e.isBoss ? 48 : 30;
       const by = e.y - (e.isBoss ? 38 : 24);
@@ -572,12 +605,17 @@ export class DungeonController {
       drawSprite(ctx, 'balde-resgate-poco', gx, gy + 6, 48, 48, now);
     }
 
+    ctx.save();
+    if (this.gnome.hitFlash > 0) {
+      ctx.filter = 'brightness(2.4)';
+    }
     if (!drawSprite(ctx, 'fazenda-gnomo-heroi', gx, gy - 4, 52, 52, now, { flipX: this.gnome.facing < 0 })) {
       ctx.fillStyle = '#c84b3e';
       ctx.beginPath();
       ctx.arc(gx, gy - 10, 10, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
     // Projéteis de fumaça/anéis
     for (const p of this.projectiles) {
@@ -606,7 +644,7 @@ export class DungeonController {
       ctx.fillStyle = 'rgba(10, 16, 18, 0.72)';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#f6e7c1';
-      ctx.font = '700 20px "Fraunces", serif';
+      ctx.font = '700 18px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(
         d.floor % 5 === 0 ? `👑 Descendo ao Andar ${d.floor} (Chefe!)` : `Descendo ao Andar ${d.floor}...`,

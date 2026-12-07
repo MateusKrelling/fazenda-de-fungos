@@ -55,8 +55,17 @@ export function showToast(message) {
   }, 3400);
 }
 
+const ORDER_SKIP_COOLDOWN_MS = 30000;
+
 export function renderHud(state, world, now) {
   document.getElementById('gold-value').textContent = state.gold;
+  const lvlEl = document.getElementById('gnome-level-value');
+  const hpEl = document.getElementById('gnome-hp-value');
+  if (lvlEl || hpEl) {
+    const stats = getGnomeDerivedStats(state);
+    if (lvlEl) lvlEl.textContent = `Nv. ${state.gnomeLevel || 1}`;
+    if (hpEl) hpEl.textContent = `${Math.ceil(state.gnomeHp)}/${stats.hpMax}`;
+  }
   document.getElementById('gnome-action-text').textContent = world.gnome.actionLabel;
   document.getElementById('queue-count').textContent = world.getQueueLength();
 
@@ -133,7 +142,7 @@ export function initPanelDelegation(actions) {
       case 'enter-well': delegatedActions.enterWellDungeon(); break;
       case 'order-deliver': delegatedActions.deliverOrder(arg); break;
       case 'order-skip': delegatedActions.skipOrder(arg); break;
-      case 'buy-seed': delegatedActions.buySeed(arg); break;
+      case 'buy-seed': delegatedActions.buySeed(arg, Number(target.dataset.qty) || 1); break;
       case 'buy-recipe': delegatedActions.buyRecipe(arg); break;
       case 'sell-one': delegatedActions.sellItem(arg, 1); break;
       case 'sell-all': delegatedActions.sellItem(arg, 'all'); break;
@@ -158,7 +167,7 @@ export function renderPanel(state, actions, now) {
   } else if (state.activeTab === 'dungeon') {
     body.innerHTML = renderDungeonTab(state, now);
   } else if (state.activeTab === 'orders') {
-    body.innerHTML = renderOrdersTab(state);
+    body.innerHTML = renderOrdersTab(state, now);
   } else if (state.activeTab === 'market') {
     body.innerHTML = renderMarketTab(state);
   }
@@ -643,7 +652,11 @@ function renderDungeonTab(state, now) {
   `;
 }
 
-function renderOrdersTab(state) {
+function renderOrdersTab(state, now = Date.now()) {
+  const skipReadyAt = (state.lastOrderSkipAt || 0) + ORDER_SKIP_COOLDOWN_MS;
+  const skipRemSec = Math.max(0, (skipReadyAt - now) / 1000);
+  const skipOnCooldown = skipRemSec > 0;
+
   const cards = state.orders
     .map((ord) => {
       const meta = getItemMeta(ord.itemId);
@@ -657,6 +670,10 @@ function renderOrdersTab(state) {
         const s = MUSHROOMS[ord.bonus.id];
         bonusHtml = html`${iconOrEmoji(MUSHROOM_SPRITES[ord.bonus.id] || 'ui-icone-canteiros', '🌱', 16)} +${ord.bonus.qty} ${s.name}`;
       }
+
+      const skipBtnHtml = skipOnCooldown
+        ? html`<button class="btn btn-sm" data-action="order-skip" data-arg="${ord.id}" disabled data-live-countdown="${skipReadyAt}" data-live-prefix="🔄 Aguarde ">🔄 Aguarde ${formatTime(skipRemSec)}</button>`
+        : html`<button class="btn btn-sm" data-action="order-skip" data-arg="${ord.id}">🔄 Novo pedido</button>`;
 
       return html`
         <div class="item-card">
@@ -677,7 +694,7 @@ function renderOrdersTab(state) {
             ${raw(bonusHtml ? html`<span class="ing-pill ok">${raw(bonusHtml)}</span>` : '')}
           </div>
           <div class="card-actions">
-            <button class="btn btn-sm" data-action="order-skip" data-arg="${ord.id}">🔄 Novo pedido</button>
+            ${raw(skipBtnHtml)}
             <button class="btn btn-sm btn-primary" data-action="order-deliver" data-arg="${ord.id}" ${raw(canDeliver ? '' : 'disabled')}>
               ${iconOrEmoji('fazenda-bau-tesouro', '📦', 16)} Entregar
             </button>
@@ -712,9 +729,14 @@ function renderMarketTab(state) {
                 <div class="item-sub">Cresce em ${formatTime(m.growSeconds)} (colhe 2) • Estoque: ${owned}</div>
               </div>
             </div>
-            <button class="btn btn-sm btn-gold" data-action="buy-seed" data-arg="${m.id}" ${raw(state.gold < m.seedPrice ? 'disabled' : '')}>
-              Comprar (${m.seedPrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
-            </button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm btn-gold" data-action="buy-seed" data-arg="${m.id}" data-qty="1" ${raw(state.gold < m.seedPrice ? 'disabled' : '')}>
+                Comprar (${m.seedPrice} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
+              </button>
+              <button class="btn btn-sm btn-gold" data-action="buy-seed" data-arg="${m.id}" data-qty="5" ${raw(state.gold < m.seedPrice * 5 ? 'disabled' : '')} title="Comprar 5 unidades (${m.seedPrice * 5} ouro)">
+                x5 (${m.seedPrice * 5} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)})
+              </button>
+            </div>
           </div>
         </div>
       `;

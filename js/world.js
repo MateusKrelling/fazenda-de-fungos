@@ -508,7 +508,17 @@ export class ForestWorld {
       );
     }
 
-    drawTrees(ctx, this.trees, now);
+    const halfW = this.viewW / (2 * this.cam.zoom);
+    const halfH = this.viewH / (2 * this.cam.zoom);
+    const margin = 140;
+    const viewBounds = {
+      minX: this.cam.x - halfW - margin,
+      maxX: this.cam.x + halfW + margin,
+      minY: this.cam.y - halfH - margin,
+      maxY: this.cam.y + halfH + margin
+    };
+
+    drawTrees(ctx, this.trees, now, viewBounds);
     drawParticlesAndTexts(ctx, this.particles, this.floatingTexts);
     drawFireflies(ctx, this.fireflies);
 

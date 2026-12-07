@@ -105,6 +105,8 @@ const TERRAIN_DETAILS = (() => {
 
 const patternCache = new Map();
 const tintedTileCache = new Map();
+let terrainCacheCanvas = null;
+let terrainCacheKey = '';
 
 function getTilePattern(ctx, assetId, tileSize = 64, now = 0, tintColor = null) {
   const img = getLoadedImage(assetId);
@@ -181,11 +183,118 @@ export function drawStationLabel(ctx, x, y, text) {
   ctx.restore();
 }
 
-export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
+function drawPlazaStaticBase(ctx, wellPos) {
+  const px = wellPos.x;
+  const py = wellPos.y;
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  const grassPattern = getTilePattern(ctx, 'tile-gramado-floresta', 64, now, GRASS_TINT);
+  // 1. Anel externo de terra batida com dissolução orgânica no gramado
+  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, 0);
+  const outerDirtGrad = ctx.createRadialGradient(px, py, 146, px, py, 184);
+  outerDirtGrad.addColorStop(0, 'rgba(66, 48, 30, 0.42)');
+  outerDirtGrad.addColorStop(0.55, 'rgba(54, 40, 24, 0.24)');
+  outerDirtGrad.addColorStop(1, 'rgba(54, 40, 24, 0)');
+  ctx.fillStyle = outerDirtGrad;
+  ctx.beginPath();
+  ctx.arc(px, py, 184, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) {
+    const ang = (i / 48) * Math.PI * 2;
+    const jitter = Math.sin(i * 3.1 + 0.7) * 6 + Math.cos(i * 5.3) * 4;
+    const r = 172 + jitter;
+    const vx = px + Math.cos(ang) * r;
+    const vy = py + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.globalAlpha = 0.86;
+  ctx.fillStyle = dirtPattern || 'rgba(104, 82, 56, 0.55)';
+  ctx.fill();
+  ctx.restore();
+
+  // Manchas de terra e pedrinhas se dissolvendo na grama ao redor do anel externo
+  for (let i = 0; i < 44; i++) {
+    const ang = (i / 44) * Math.PI * 2 + Math.sin(i * 7.13) * 0.06;
+    const dist = 166 + ((i * 19) % 24);
+    const sx = Math.round(px + Math.cos(ang) * dist);
+    const sy = Math.round(py + Math.sin(ang) * dist);
+    const w = 6 + ((i * 5) % 8);
+    const h = 4 + ((i * 3) % 5);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(92, 72, 48, 0.42)' : 'rgba(68, 52, 34, 0.34)';
+    ctx.fillRect(sx - Math.floor(w / 2), sy - Math.floor(h / 2), w, h);
+    if (i % 4 === 0) {
+      ctx.fillStyle = 'rgba(138, 134, 120, 0.52)';
+      ctx.fillRect(sx + 2, sy - 2, 3, 2);
+    }
+  }
+
+  // 2. Círculo principal de pedra com contorno levemente irregular
+  const plazaPattern = getTilePattern(ctx, 'tile-praca-pedra', 64, 0);
+  ctx.fillStyle = plazaPattern || 'rgba(116, 114, 102, 0.34)';
+  ctx.beginPath();
+  for (let i = 0; i < 56; i++) {
+    const ang = (i / 56) * Math.PI * 2;
+    const wobble = Math.sin(i * 4.7) * 4.5 + Math.cos(i * 7.3) * 2.5;
+    const r = 146 + wobble;
+    const vx = px + Math.cos(ang) * r;
+    const vy = py + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Borda irregular de paralelepípedos / lajes espaçadas e tufos de musgo
+  for (let i = 0; i < 52; i++) {
+    const ang = (i / 52) * Math.PI * 2 + Math.sin(i * 2.9) * 0.04;
+    const ringOffset = (i % 3 === 0 ? 155 : i % 3 === 1 ? 148 : 162) + Math.sin(i * 5.1) * 4;
+    const bx = Math.round(px + Math.cos(ang) * ringOffset);
+    const by = Math.round(py + Math.sin(ang) * ringOffset);
+    const bw = 9 + ((i * 7) % 7);
+    const bh = 6 + ((i * 5) % 5);
+
+    // Sombra pixel art do paralelepípedo
+    ctx.fillStyle = 'rgba(24, 22, 18, 0.42)';
+    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2) + 2, bw, bh);
+
+    // Corpo da pedra cinza
+    ctx.fillStyle = i % 2 === 0 ? '#8c897d' : '#7b786c';
+    ctx.fillRect(bx - Math.floor(bw / 2), by - Math.floor(bh / 2), bw, bh);
+
+    // Realce superior em pixel art
+    ctx.fillStyle = 'rgba(196, 192, 174, 0.45)';
+    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2), bw - 2, 2);
+
+    // Tufos de musgo verde entre as lajes
+    if (i % 2 === 0) {
+      const mx = Math.round(px + Math.cos(ang + 0.06) * (ringOffset - 3));
+      const my = Math.round(py + Math.sin(ang + 0.06) * (ringOffset - 3));
+      ctx.fillStyle = '#3d6338';
+      ctx.fillRect(mx - 3, my - 2, 6, 4);
+      ctx.fillStyle = '#588246';
+      ctx.fillRect(mx - 2, my - 2, 3, 2);
+    }
+  }
+
+  // 4. Anel interno suave ao redor do poço
+  ctx.fillStyle = plazaPattern ? 'rgba(224, 200, 145, 0.12)' : 'rgba(146, 140, 122, 0.28)';
+  ctx.beginPath();
+  ctx.arc(px, py, 94, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function bakeStaticTerrain(ctx, worldW, worldH, stations) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  const grassPattern = getTilePattern(ctx, 'tile-gramado-floresta', 64, 0, GRASS_TINT);
   if (grassPattern) {
     ctx.fillStyle = grassPattern;
     ctx.fillRect(0, 0, worldW, worldH);
@@ -253,16 +362,6 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.fillRect(d.x, d.y, d.w, d.h);
   }
 
-  // Patches de flores com o mesmo escurecimento suave do gramado
-  const flowerTile = getTintedTileCanvas('tile-gramado-flores', 48, now, GRASS_TINT);
-  for (const patch of FLOWER_PATCHES) {
-    if (flowerTile) {
-      ctx.drawImage(flowerTile, patch.x - 24, patch.y - 24);
-    } else {
-      drawSprite(ctx, 'tile-gramado-flores', patch.x, patch.y, 48, 48, now);
-    }
-  }
-
   const tracePaths = () => {
     ctx.beginPath();
     ctx.moveTo(stations.home.x, stations.home.y + 20);
@@ -294,7 +393,7 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, now);
+  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, 0);
   if (dirtPattern) {
     ctx.strokeStyle = 'rgba(34, 24, 15, 0.48)';
     ctx.lineWidth = 40;
@@ -312,6 +411,59 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.stroke();
   }
   ctx.restore();
+
+  // Base estática da Praça Central (terra, pedra, paralelepípedos e musgo)
+  drawPlazaStaticBase(ctx, stations.well);
+
+  ctx.restore();
+}
+
+function getStaticTerrainCache(worldW, worldH, stations) {
+  if (typeof document === 'undefined') return null;
+
+  const hasGrass = Boolean(getLoadedImage('tile-gramado-floresta'));
+  const hasDirt = Boolean(getLoadedImage('tile-caminho-terra'));
+  const hasPlaza = Boolean(getLoadedImage('tile-praca-pedra'));
+  const nextKey = `${worldW}x${worldH}:${hasGrass ? 1 : 0}${hasDirt ? 1 : 0}${hasPlaza ? 1 : 0}`;
+
+  if (terrainCacheCanvas && terrainCacheKey === nextKey) {
+    return terrainCacheCanvas;
+  }
+
+  const off = terrainCacheCanvas || document.createElement('canvas');
+  if (off.width !== worldW) off.width = worldW;
+  if (off.height !== worldH) off.height = worldH;
+  const offCtx = off.getContext('2d');
+  if (!offCtx) return null;
+
+  offCtx.clearRect(0, 0, worldW, worldH);
+  bakeStaticTerrain(offCtx, worldW, worldH, stations);
+
+  terrainCacheCanvas = off;
+  terrainCacheKey = nextKey;
+  return terrainCacheCanvas;
+}
+
+export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  const cachedTerrain = getStaticTerrainCache(worldW, worldH, stations);
+  if (cachedTerrain) {
+    ctx.drawImage(cachedTerrain, 0, 0);
+  } else {
+    bakeStaticTerrain(ctx, worldW, worldH, stations);
+  }
+
+  // Patches de flores animados com o mesmo escurecimento suave do gramado
+  const flowerTile = getTintedTileCanvas('tile-gramado-flores', 48, now, GRASS_TINT);
+  for (const patch of FLOWER_PATCHES) {
+    if (flowerTile) {
+      ctx.drawImage(flowerTile, patch.x - 24, patch.y - 24);
+    } else {
+      drawSprite(ctx, 'tile-gramado-flores', patch.x, patch.y, 48, 48, now);
+    }
+  }
   ctx.restore();
 
   const gateX = worldW - 44;
@@ -396,108 +548,6 @@ export function drawRiverAndBridges(ctx, worldH, now) {
 export function drawVillagePlaza(ctx, wellPos, now) {
   const px = wellPos.x;
   const py = wellPos.y;
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  // 1. Anel externo de terra batida com dissolução orgânica no gramado
-  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, now);
-  const outerDirtGrad = ctx.createRadialGradient(px, py, 146, px, py, 184);
-  outerDirtGrad.addColorStop(0, 'rgba(66, 48, 30, 0.42)');
-  outerDirtGrad.addColorStop(0.55, 'rgba(54, 40, 24, 0.24)');
-  outerDirtGrad.addColorStop(1, 'rgba(54, 40, 24, 0)');
-  ctx.fillStyle = outerDirtGrad;
-  ctx.beginPath();
-  ctx.arc(px, py, 184, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.beginPath();
-  for (let i = 0; i < 48; i++) {
-    const ang = (i / 48) * Math.PI * 2;
-    const jitter = Math.sin(i * 3.1 + 0.7) * 6 + Math.cos(i * 5.3) * 4;
-    const r = 172 + jitter;
-    const vx = px + Math.cos(ang) * r;
-    const vy = py + Math.sin(ang) * r;
-    if (i === 0) ctx.moveTo(vx, vy);
-    else ctx.lineTo(vx, vy);
-  }
-  ctx.closePath();
-  ctx.globalAlpha = 0.86;
-  ctx.fillStyle = dirtPattern || 'rgba(104, 82, 56, 0.55)';
-  ctx.fill();
-  ctx.restore();
-
-  // Manchas de terra e pedrinhas se dissolvendo na grama ao redor do anel externo
-  for (let i = 0; i < 44; i++) {
-    const ang = (i / 44) * Math.PI * 2 + Math.sin(i * 7.13) * 0.06;
-    const dist = 166 + ((i * 19) % 24);
-    const sx = Math.round(px + Math.cos(ang) * dist);
-    const sy = Math.round(py + Math.sin(ang) * dist);
-    const w = 6 + ((i * 5) % 8);
-    const h = 4 + ((i * 3) % 5);
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(92, 72, 48, 0.42)' : 'rgba(68, 52, 34, 0.34)';
-    ctx.fillRect(sx - Math.floor(w / 2), sy - Math.floor(h / 2), w, h);
-    if (i % 4 === 0) {
-      ctx.fillStyle = 'rgba(138, 134, 120, 0.52)';
-      ctx.fillRect(sx + 2, sy - 2, 3, 2);
-    }
-  }
-
-  // 2. Círculo principal de pedra com contorno levemente irregular
-  const plazaPattern = getTilePattern(ctx, 'tile-praca-pedra', 64, now);
-  ctx.fillStyle = plazaPattern || 'rgba(116, 114, 102, 0.34)';
-  ctx.beginPath();
-  for (let i = 0; i < 56; i++) {
-    const ang = (i / 56) * Math.PI * 2;
-    const wobble = Math.sin(i * 4.7) * 4.5 + Math.cos(i * 7.3) * 2.5;
-    const r = 146 + wobble;
-    const vx = px + Math.cos(ang) * r;
-    const vy = py + Math.sin(ang) * r;
-    if (i === 0) ctx.moveTo(vx, vy);
-    else ctx.lineTo(vx, vy);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  // 3. Borda irregular de paralelepípedos / lajes espaçadas e tufos de musgo
-  for (let i = 0; i < 52; i++) {
-    const ang = (i / 52) * Math.PI * 2 + Math.sin(i * 2.9) * 0.04;
-    const ringOffset = (i % 3 === 0 ? 155 : i % 3 === 1 ? 148 : 162) + Math.sin(i * 5.1) * 4;
-    const bx = Math.round(px + Math.cos(ang) * ringOffset);
-    const by = Math.round(py + Math.sin(ang) * ringOffset);
-    const bw = 9 + ((i * 7) % 7);
-    const bh = 6 + ((i * 5) % 5);
-
-    // Sombra pixel art do paralelepípedo
-    ctx.fillStyle = 'rgba(24, 22, 18, 0.42)';
-    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2) + 2, bw, bh);
-
-    // Corpo da pedra cinza
-    ctx.fillStyle = i % 2 === 0 ? '#8c897d' : '#7b786c';
-    ctx.fillRect(bx - Math.floor(bw / 2), by - Math.floor(bh / 2), bw, bh);
-
-    // Realce superior em pixel art
-    ctx.fillStyle = 'rgba(196, 192, 174, 0.45)';
-    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2), bw - 2, 2);
-
-    // Tufos de musgo verde entre as lajes
-    if (i % 2 === 0) {
-      const mx = Math.round(px + Math.cos(ang + 0.06) * (ringOffset - 3));
-      const my = Math.round(py + Math.sin(ang + 0.06) * (ringOffset - 3));
-      ctx.fillStyle = '#3d6338';
-      ctx.fillRect(mx - 3, my - 2, 6, 4);
-      ctx.fillStyle = '#588246';
-      ctx.fillRect(mx - 2, my - 2, 3, 2);
-    }
-  }
-
-  // 4. Anel interno suave ao redor do poço
-  ctx.fillStyle = plazaPattern ? 'rgba(224, 200, 145, 0.12)' : 'rgba(146, 140, 122, 0.28)';
-  ctx.beginPath();
-  ctx.arc(px, py, 94, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 
   const benches = [
     { x: px, y: py - 116, w: 56, h: 12 },
@@ -835,9 +885,18 @@ export function drawGnomeCharacter(ctx, x, y, facing, walkPhase, hatColor, tunic
   ctx.restore();
 }
 
-export function drawTrees(ctx, trees, now = 0) {
+export function drawTrees(ctx, trees, now = 0, viewBounds = null) {
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
+    if (
+      viewBounds &&
+      (t.x < viewBounds.minX ||
+        t.x > viewBounds.maxX ||
+        t.y < viewBounds.minY ||
+        t.y > viewBounds.maxY)
+    ) {
+      continue;
+    }
     if (t.kind === 'bush') {
       const bushSize = Math.round(t.r * 2.1);
       if (drawSprite(ctx, 'arbusto-esporos', t.x, t.y - 6, bushSize, bushSize, now)) {
