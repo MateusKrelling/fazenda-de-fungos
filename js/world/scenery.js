@@ -276,7 +276,7 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.moveTo(stations.well.x, stations.well.y);
     ctx.lineTo(1880, 560);
     ctx.moveTo(stations.well.x, stations.well.y);
-    ctx.lineTo(1540, 1240);
+    ctx.lineTo(1235, 1285);
     ctx.moveTo(stations.well.x, stations.well.y);
     ctx.lineTo(880, 360);
     ctx.moveTo(stations.well.x, stations.well.y);
@@ -385,15 +385,100 @@ export function drawVillagePlaza(ctx, wellPos, now) {
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+
+  // 1. Anel externo de terra batida com dissolução orgânica no gramado
+  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, now);
+  const outerDirtGrad = ctx.createRadialGradient(px, py, 146, px, py, 184);
+  outerDirtGrad.addColorStop(0, 'rgba(66, 48, 30, 0.42)');
+  outerDirtGrad.addColorStop(0.55, 'rgba(54, 40, 24, 0.24)');
+  outerDirtGrad.addColorStop(1, 'rgba(54, 40, 24, 0)');
+  ctx.fillStyle = outerDirtGrad;
+  ctx.beginPath();
+  ctx.arc(px, py, 184, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) {
+    const ang = (i / 48) * Math.PI * 2;
+    const jitter = Math.sin(i * 3.1 + 0.7) * 6 + Math.cos(i * 5.3) * 4;
+    const r = 172 + jitter;
+    const vx = px + Math.cos(ang) * r;
+    const vy = py + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.globalAlpha = 0.86;
+  ctx.fillStyle = dirtPattern || 'rgba(104, 82, 56, 0.55)';
+  ctx.fill();
+  ctx.restore();
+
+  // Manchas de terra e pedrinhas se dissolvendo na grama ao redor do anel externo
+  for (let i = 0; i < 44; i++) {
+    const ang = (i / 44) * Math.PI * 2 + Math.sin(i * 7.13) * 0.06;
+    const dist = 166 + ((i * 19) % 24);
+    const sx = Math.round(px + Math.cos(ang) * dist);
+    const sy = Math.round(py + Math.sin(ang) * dist);
+    const w = 6 + ((i * 5) % 8);
+    const h = 4 + ((i * 3) % 5);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(92, 72, 48, 0.42)' : 'rgba(68, 52, 34, 0.34)';
+    ctx.fillRect(sx - Math.floor(w / 2), sy - Math.floor(h / 2), w, h);
+    if (i % 4 === 0) {
+      ctx.fillStyle = 'rgba(138, 134, 120, 0.52)';
+      ctx.fillRect(sx + 2, sy - 2, 3, 2);
+    }
+  }
+
+  // 2. Círculo principal de pedra com contorno levemente irregular
   const plazaPattern = getTilePattern(ctx, 'tile-praca-pedra', 64, now);
   ctx.fillStyle = plazaPattern || 'rgba(116, 114, 102, 0.34)';
   ctx.beginPath();
-  ctx.arc(px, py, 148, 0, Math.PI * 2);
+  for (let i = 0; i < 56; i++) {
+    const ang = (i / 56) * Math.PI * 2;
+    const wobble = Math.sin(i * 4.7) * 4.5 + Math.cos(i * 7.3) * 2.5;
+    const r = 146 + wobble;
+    const vx = px + Math.cos(ang) * r;
+    const vy = py + Math.sin(ang) * r;
+    if (i === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(224, 179, 84, 0.35)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
 
+  // 3. Borda irregular de paralelepípedos / lajes espaçadas e tufos de musgo
+  for (let i = 0; i < 52; i++) {
+    const ang = (i / 52) * Math.PI * 2 + Math.sin(i * 2.9) * 0.04;
+    const ringOffset = (i % 3 === 0 ? 155 : i % 3 === 1 ? 148 : 162) + Math.sin(i * 5.1) * 4;
+    const bx = Math.round(px + Math.cos(ang) * ringOffset);
+    const by = Math.round(py + Math.sin(ang) * ringOffset);
+    const bw = 9 + ((i * 7) % 7);
+    const bh = 6 + ((i * 5) % 5);
+
+    // Sombra pixel art do paralelepípedo
+    ctx.fillStyle = 'rgba(24, 22, 18, 0.42)';
+    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2) + 2, bw, bh);
+
+    // Corpo da pedra cinza
+    ctx.fillStyle = i % 2 === 0 ? '#8c897d' : '#7b786c';
+    ctx.fillRect(bx - Math.floor(bw / 2), by - Math.floor(bh / 2), bw, bh);
+
+    // Realce superior em pixel art
+    ctx.fillStyle = 'rgba(196, 192, 174, 0.45)';
+    ctx.fillRect(bx - Math.floor(bw / 2) + 1, by - Math.floor(bh / 2), bw - 2, 2);
+
+    // Tufos de musgo verde entre as lajes
+    if (i % 2 === 0) {
+      const mx = Math.round(px + Math.cos(ang + 0.06) * (ringOffset - 3));
+      const my = Math.round(py + Math.sin(ang + 0.06) * (ringOffset - 3));
+      ctx.fillStyle = '#3d6338';
+      ctx.fillRect(mx - 3, my - 2, 6, 4);
+      ctx.fillStyle = '#588246';
+      ctx.fillRect(mx - 2, my - 2, 3, 2);
+    }
+  }
+
+  // 4. Anel interno suave ao redor do poço
   ctx.fillStyle = plazaPattern ? 'rgba(224, 200, 145, 0.12)' : 'rgba(146, 140, 122, 0.28)';
   ctx.beginPath();
   ctx.arc(px, py, 94, 0, Math.PI * 2);

@@ -1,7 +1,7 @@
 export const NPC_HOUSES = [
   { x: 1120, y: 310, cap: '#c98e3a', name: 'Casa do Vovô Bramble' },
   { x: 1820, y: 370, cap: '#4f9c8c', name: 'Cabana da Tia Lumi' },
-  { x: 1780, y: 1270, cap: '#689954', name: 'Toca do Mestre Pipoca' },
+  { x: 1165, y: 1268, cap: '#689954', name: 'Toca do Mestre Pipoca' },
   { x: 650, y: 290, cap: '#b86843', name: 'Estufa dos Anciões' },
   { x: 960, y: 1320, cap: '#5a7896', name: 'Abrigo do Orvalho' }
 ];
@@ -25,7 +25,7 @@ export const NPC_FARMS = [
   },
   {
     name: 'Canteiro do Mestre Pipoca',
-    x: 1420,
+    x: 1255,
     y: 1220,
     cols: 4,
     rows: 2,
@@ -45,7 +45,7 @@ export function createInitialNpcs() {
   return [
     { name: 'Vovô Bramble', hat: '#c98e3a', tunic: '#4d6b3c', x: 1320, y: 420, tx: 1360, ty: 440, facing: 1, phase: 0, wait: 1.2, zone: { x: 1320, y: 420, r: 160 } },
     { name: 'Tia Lumi', hat: '#4f9c8c', tunic: '#3b666b', x: 1920, y: 540, tx: 1900, ty: 580, facing: -1, phase: 1, wait: 2.0, zone: { x: 1920, y: 540, r: 150 } },
-    { name: 'Mestre Pipoca', hat: '#689954', tunic: '#6b5336', x: 1520, y: 1260, tx: 1480, ty: 1280, facing: 1, phase: 2, wait: 1.5, zone: { x: 1520, y: 1260, r: 170 } },
+    { name: 'Mestre Pipoca', hat: '#689954', tunic: '#6b5336', x: 1360, y: 1355, tx: 1300, ty: 1345, facing: 1, phase: 2, wait: 1.5, zone: { x: 1360, y: 1330, r: 120 } },
     { name: 'Guardião da Praça', hat: '#5a7896', tunic: '#3d5442', x: 1240, y: 860, tx: 1390, ty: 790, facing: 1, phase: 0.5, wait: 2.2, zone: { x: 1320, y: 820, r: 150 } }
   ];
 }
