@@ -269,7 +269,7 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.lineTo(730, 820);
     ctx.lineTo(stations.well.x, stations.well.y);
     ctx.lineTo(stations.market.x, stations.market.y);
-    ctx.lineTo(2640, stations.market.y);
+    ctx.lineTo(worldW, stations.market.y);
     ctx.moveTo(stations.alchemy.x, stations.alchemy.y);
     ctx.lineTo(620, 880);
     ctx.moveTo(stations.well.x, stations.well.y);
@@ -285,6 +285,11 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.moveTo(stations.well.x, stations.well.y);
     ctx.lineTo(990, 1280);
   };
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, worldW, worldH);
+  ctx.clip();
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -307,17 +312,20 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.stroke();
   }
   ctx.restore();
+  ctx.restore();
 
+  const gateX = worldW - 44;
+  const gateY = stations.market.y;
   ctx.save();
-  if (!drawSprite(ctx, 'portao-aldeia-vertical', stations.market.x + 126, stations.market.y - 4, 80, 128, now)) {
+  if (!drawSprite(ctx, 'portao-aldeia-vertical', gateX, gateY, 90, 180, now)) {
     ctx.fillStyle = '#5c3d24';
-    ctx.fillRect(stations.market.x + 118, stations.market.y - 68, 16, 136);
+    ctx.fillRect(gateX - 10, gateY - 90, 20, 180);
     ctx.fillStyle = '#754f30';
     ctx.beginPath();
-    ctx.roundRect(stations.market.x + 110, stations.market.y - 74, 32, 16, 4);
+    ctx.roundRect(gateX - 18, gateY - 96, 36, 18, 4);
     ctx.fill();
   }
-  drawStationLabel(ctx, stations.market.x + 126, stations.market.y - 82, 'Fronteira da Aldeia');
+  drawStationLabel(ctx, gateX, gateY - 104, 'Fronteira da Aldeia');
   ctx.restore();
 }
 

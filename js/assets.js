@@ -36,7 +36,7 @@ export const SPRITE_META = {
   'fazenda-barraca-mercado': ANIM_16_48,
   'fazenda-bancada-alquimia': ANIM_16_48,
   'fazenda-portao-fronteira': STATIC_48,
-  'portao-aldeia-vertical': { animated: false, frameW: 40, frameH: 64, frames: 1, fps: 1 },
+  'portao-aldeia-vertical': { w: 40, h: 64, frames: 1, fps: 1, animated: false },
 
   // Cenário & Props
   'fazenda-arvore-ancestral': ANIM_16_48,
@@ -281,16 +281,20 @@ export function drawSprite(ctx, assetId, cx, cy, drawW, drawH, now = 0, opts = {
   const meta = SPRITE_META[assetId];
   if (!img || !meta) return false;
 
+  const frameW = meta.w ?? meta.frameW;
+  const frameH = meta.h ?? meta.frameH;
+  if (!frameW || !frameH) return false;
+
   const frame = meta.animated
     ? Math.floor(((now / 1000) * meta.fps) % meta.frames)
     : 0;
-  const sx = frame * meta.w;
+  const sx = frame * frameW;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(cx, cy);
   if (opts.flipX) ctx.scale(-1, 1);
-  ctx.drawImage(img, sx, 0, meta.w, meta.h, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.drawImage(img, sx, 0, frameW, frameH, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
   return true;
 }
