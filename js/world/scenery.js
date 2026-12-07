@@ -269,11 +269,14 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
     ctx.lineTo(730, 820);
     ctx.lineTo(stations.well.x, stations.well.y);
     ctx.lineTo(stations.market.x, stations.market.y);
+    ctx.lineTo(2640, stations.market.y);
     ctx.moveTo(stations.alchemy.x, stations.alchemy.y);
     ctx.lineTo(620, 880);
     ctx.moveTo(stations.well.x, stations.well.y);
     ctx.lineTo(1320, 440);
     ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(1640, 620);
+    ctx.lineTo(1760, 620);
     ctx.lineTo(1880, 560);
     ctx.moveTo(stations.well.x, stations.well.y);
     ctx.lineTo(1235, 1285);
@@ -306,16 +309,15 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
   ctx.restore();
 
   ctx.save();
-  if (!drawSprite(ctx, 'fazenda-portao-fronteira', stations.market.x + 126, stations.market.y - 12, 128, 128, now)) {
+  if (!drawSprite(ctx, 'portao-aldeia-vertical', stations.market.x + 126, stations.market.y - 4, 80, 128, now)) {
     ctx.fillStyle = '#5c3d24';
-    ctx.fillRect(stations.market.x + 88, stations.market.y - 90, 14, 180);
-    ctx.fillRect(stations.market.x + 150, stations.market.y - 90, 14, 180);
+    ctx.fillRect(stations.market.x + 118, stations.market.y - 68, 16, 136);
     ctx.fillStyle = '#754f30';
     ctx.beginPath();
-    ctx.roundRect(stations.market.x + 76, stations.market.y - 105, 100, 22, 6);
+    ctx.roundRect(stations.market.x + 110, stations.market.y - 74, 32, 16, 4);
     ctx.fill();
   }
-  drawStationLabel(ctx, stations.market.x + 126, stations.market.y - 90, 'Fronteira da Aldeia');
+  drawStationLabel(ctx, stations.market.x + 126, stations.market.y - 82, 'Fronteira da Aldeia');
   ctx.restore();
 }
 
@@ -365,11 +367,15 @@ export function drawRiverAndBridges(ctx, worldH, now) {
   }
   ctx.restore();
 
-  for (const by of [820, 520]) {
-    if (!drawSprite(ctx, 'fazenda-ponte-madeira', 1696, by, 108, 72, now)) {
+  const bridges = [
+    { x: 1703, y: 820 },
+    { x: 1698, y: 620 }
+  ];
+  for (const bridge of bridges) {
+    if (!drawSprite(ctx, 'fazenda-ponte-madeira', bridge.x, bridge.y, 108, 72, now)) {
       ctx.fillStyle = '#6e4c2e';
       ctx.beginPath();
-      ctx.roundRect(1658, by - 26, 76, 52, 6);
+      ctx.roundRect(bridge.x - 38, bridge.y - 26, 76, 52, 6);
       ctx.fill();
       ctx.strokeStyle = '#47301c';
       ctx.lineWidth = 3;

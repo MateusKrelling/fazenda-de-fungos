@@ -36,6 +36,7 @@ export const SPRITE_META = {
   'fazenda-barraca-mercado': ANIM_16_48,
   'fazenda-bancada-alquimia': ANIM_16_48,
   'fazenda-portao-fronteira': STATIC_48,
+  'portao-aldeia-vertical': { animated: false, frameW: 40, frameH: 64, frames: 1, fps: 1 },
 
   // Cenário & Props
   'fazenda-arvore-ancestral': ANIM_16_48,
