@@ -28,7 +28,7 @@ export function drawStationLabel(ctx, x, y, text) {
   ctx.restore();
 }
 
-export function drawTerrainAndPaths(ctx, worldW, worldH, stations) {
+export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
   ctx.fillStyle = '#15271a';
   ctx.fillRect(0, 0, worldW, worldH);
 
@@ -68,14 +68,16 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations) {
   ctx.stroke();
 
   ctx.save();
-  ctx.fillStyle = '#5c3d24';
-  ctx.fillRect(stations.market.x + 88, stations.market.y - 90, 14, 180);
-  ctx.fillRect(stations.market.x + 150, stations.market.y - 90, 14, 180);
-  ctx.fillStyle = '#754f30';
-  ctx.beginPath();
-  ctx.roundRect(stations.market.x + 76, stations.market.y - 105, 100, 22, 6);
-  ctx.fill();
-  drawStationLabel(ctx, stations.market.x + 126, stations.market.y - 116, 'Fronteira da Aldeia');
+  if (!drawSprite(ctx, 'fazenda-portao-fronteira', stations.market.x + 126, stations.market.y - 12, 128, 128, now)) {
+    ctx.fillStyle = '#5c3d24';
+    ctx.fillRect(stations.market.x + 88, stations.market.y - 90, 14, 180);
+    ctx.fillRect(stations.market.x + 150, stations.market.y - 90, 14, 180);
+    ctx.fillStyle = '#754f30';
+    ctx.beginPath();
+    ctx.roundRect(stations.market.x + 76, stations.market.y - 105, 100, 22, 6);
+    ctx.fill();
+  }
+  drawStationLabel(ctx, stations.market.x + 126, stations.market.y - 90, 'Fronteira da Aldeia');
   ctx.restore();
 }
 
@@ -98,13 +100,15 @@ export function drawRiverAndBridges(ctx, worldH, now) {
   ctx.setLineDash([]);
 
   for (const by of [820, 520]) {
-    ctx.fillStyle = '#6e4c2e';
-    ctx.beginPath();
-    ctx.roundRect(1658, by - 26, 76, 52, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#47301c';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    if (!drawSprite(ctx, 'fazenda-ponte-madeira', 1696, by, 108, 72, now)) {
+      ctx.fillStyle = '#6e4c2e';
+      ctx.beginPath();
+      ctx.roundRect(1658, by - 26, 76, 52, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#47301c';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -126,13 +130,20 @@ export function drawVillagePlaza(ctx, wellPos, now) {
   ctx.arc(px, py, 94, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#6c492c';
-  ctx.beginPath();
-  ctx.roundRect(px - 28, py - 122, 56, 12, 4);
-  ctx.roundRect(px - 28, py + 110, 56, 12, 4);
-  ctx.roundRect(px - 126, py - 26, 12, 52, 4);
-  ctx.roundRect(px + 114, py - 26, 12, 52, 4);
-  ctx.fill();
+  const benches = [
+    { x: px, y: py - 116, w: 56, h: 12 },
+    { x: px, y: py + 116, w: 56, h: 12 },
+    { x: px - 120, y: py, w: 12, h: 52 },
+    { x: px + 120, y: py, w: 12, h: 52 }
+  ];
+  for (const b of benches) {
+    if (!drawSprite(ctx, 'banco-praca', b.x, b.y, 44, 44, now)) {
+      ctx.fillStyle = '#6c492c';
+      ctx.beginPath();
+      ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 4);
+      ctx.fill();
+    }
+  }
 
   const corners = [
     [-92, -92],
@@ -149,12 +160,14 @@ export function drawVillagePlaza(ctx, wellPos, now) {
     ctx.arc(lx, ly, 26, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#4f3722';
-    ctx.fillRect(lx - 3, ly - 10, 6, 18);
-    ctx.fillStyle = '#ffe082';
-    ctx.beginPath();
-    ctx.arc(lx, ly - 12, 6, 0, Math.PI * 2);
-    ctx.fill();
+    if (!drawSprite(ctx, 'fazenda-lanterna-praca', lx, ly - 8, 48, 48, now)) {
+      ctx.fillStyle = '#4f3722';
+      ctx.fillRect(lx - 3, ly - 10, 6, 18);
+      ctx.fillStyle = '#ffe082';
+      ctx.beginPath();
+      ctx.arc(lx, ly - 12, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   drawStationLabel(ctx, px, py + 162, 'Praça Central da Aldeia');
@@ -456,7 +469,19 @@ export function drawGnomeCharacter(ctx, x, y, facing, walkPhase, hatColor, tunic
 export function drawTrees(ctx, trees, now = 0) {
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
-    const spriteId = TREE_SPRITES[i % TREE_SPRITES.length];
+    if (t.kind === 'bush') {
+      const bushSize = Math.round(t.r * 2.1);
+      if (drawSprite(ctx, 'arbusto-esporos', t.x, t.y - 6, bushSize, bushSize, now)) {
+        continue;
+      }
+      ctx.fillStyle = '#1b3b24';
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+
+    const spriteId = TREE_SPRITES[(t.variant ?? i) % TREE_SPRITES.length];
     const size = Math.round(t.r * 2.25);
     if (drawSprite(ctx, spriteId, t.x, t.y - 12, size, size, now)) {
       continue;

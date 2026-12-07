@@ -53,6 +53,7 @@ export const SPRITE_META = {
   'bau-tesouro-aberto': ANIM_16_32,
   'fazenda-incubadora-ovos': ANIM_16_32,
   'escada-masmorra': STATIC_32,
+  'tile-piso-poco': STATIC_32,
   'balde-resgate-poco': ANIM_16_32,
   'projetil-fumaca': ANIM_16_16,
 

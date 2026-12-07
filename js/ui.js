@@ -410,10 +410,10 @@ function renderGnomeTab(state, now) {
   const canSmokeHeal = !state.dungeon.active && state.gnomeHp < stats.hpMax;
 
   const statList = [
-    { key: 'vit', name: 'Vitalidade', emoji: '❤️', val: `${stats.hpMax} HP`, bonus: '+16 HP' },
-    { key: 'atk', name: 'Potência do Cachimbo', emoji: '🚬', val: `${stats.atk} ATQ`, bonus: '+3 ATQ' },
-    { key: 'def', name: 'Defesa de Musgo', emoji: '🛡️', val: `${stats.def} DEF`, bonus: '+2 DEF' },
-    { key: 'spd', name: 'Fôlego', emoji: '💨', val: `${stats.spd.toFixed(2)}x`, bonus: '+11% Vel.' }
+    { key: 'vit', name: 'Vitalidade', sprite: 'ui-icone-coracao', emoji: '❤️', val: `${stats.hpMax} HP`, bonus: '+16 HP' },
+    { key: 'atk', name: 'Potência do Cachimbo', sprite: 'fazenda-ui-cachimbo', emoji: '🚬', val: `${stats.atk} ATQ`, bonus: '+3 ATQ' },
+    { key: 'def', name: 'Defesa de Musgo', sprite: 'ui-icone-escudo', emoji: '🛡️', val: `${stats.def} DEF`, bonus: '+2 DEF' },
+    { key: 'spd', name: 'Fôlego', sprite: 'buff-passos-ligeiros', emoji: '💨', val: `${stats.spd.toFixed(2)}x`, bonus: '+11% Vel.' }
   ];
 
   const statsHtml = statList
@@ -424,14 +424,14 @@ function renderGnomeTab(state, now) {
         <div class="item-card">
           <div class="item-card-top">
             <div class="item-title-row">
-              <span class="item-emoji">${st.emoji}</span>
+              <span class="item-emoji">${iconOrEmoji(st.sprite, st.emoji, 24)}</span>
               <div>
                 <div class="item-name">${st.name} (Nv.${rank})</div>
-                <div class="item-sub">Atual: ${st.val} • Próx.: ${st.bonus} • Custo: ${cost} 🪙 Ouro</div>
+                <div class="item-sub">Atual: ${st.val} • Próx.: ${st.bonus} • Custo: ${cost} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)} Ouro</div>
               </div>
             </div>
             <button class="btn btn-sm btn-gold" data-action="upgrade-stat" data-arg="${st.key}" ${raw(state.gold < cost ? 'disabled' : '')}>
-              ⬆️ ${cost} 🪙
+              ⬆️ ${cost} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)}
             </button>
           </div>
         </div>
@@ -466,27 +466,27 @@ function renderGnomeTab(state, now) {
   return html`
     <div class="item-card">
       <div class="item-card-top">
-        <div class="item-name">🧙‍♂️ Gnomo — Nível ${state.gnomeLevel}</div>
+        <div class="item-name">${iconOrEmoji('fazenda-gnomo-heroi', '🧙‍♂️', 22)} Gnomo — Nível ${state.gnomeLevel}</div>
         <span class="tag tag-gold">Pontos de Habilidade: ${state.skillPoints || 0}</span>
       </div>
-      <div class="item-sub">❤️ Vida: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</div>
+      <div class="item-sub">${iconOrEmoji('ui-icone-coracao', '❤️', 16)} Vida: ${Math.ceil(state.gnomeHp)}/${stats.hpMax}</div>
       <div class="progress-track"><div class="progress-fill" style="width:${hpPct}%"></div></div>
-      <div class="item-sub">⭐ XP: ${state.gnomeXp}/${state.gnomeXpNext}</div>
+      <div class="item-sub">${iconOrEmoji('ui-icone-estrela-xp', '⭐', 16)} XP: ${state.gnomeXp}/${state.gnomeXpNext}</div>
       <div class="progress-track"><div class="progress-fill gold" style="width:${xpPct}%"></div></div>
       <div class="card-actions" style="margin-top:4px;">
         <span class="muted-text">Arma: Cachimbo Mágico</span>
         <button class="btn btn-sm btn-primary" data-action="smoke-heal" ${raw(canSmokeHeal ? '' : 'disabled')}>
-          🚬 Fumar Cachimbo (+Vida)
+          ${iconOrEmoji('fazenda-ui-cachimbo', '🚬', 16)} Fumar Cachimbo (+Vida)
         </button>
       </div>
     </div>
 
     <div class="section-header"><h2 class="section-title">Aprimorar Status</h2></div>
-    <p class="muted-text">Gasta apenas <strong>🪙 Ouro</strong> (não consome itens nem pontos de habilidade).</p>
+    <p class="muted-text">Gasta apenas <strong>${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)} Ouro</strong> (não consome itens nem pontos de habilidade).</p>
     <div class="card-list">${raw(statsHtml)}</div>
 
     <div class="section-header"><h2 class="section-title">Habilidades do Cachimbo</h2></div>
-    <p class="muted-text">Gasta <strong>⭐ Pontos de Habilidade (PH)</strong> — você ganha +1 PH a cada nível subido no Poço.</p>
+    <p class="muted-text">Gasta <strong>${iconOrEmoji('ui-icone-estrela-xp', '⭐', 14)} Pontos de Habilidade (PH)</strong> — você ganha +1 PH a cada nível subido no Poço.</p>
     <div class="card-list">${raw(skillsHtml)}</div>
   `;
 }

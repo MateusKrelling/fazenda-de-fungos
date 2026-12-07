@@ -492,9 +492,14 @@ export class DungeonController {
     const h = this.canvas.height;
     const d = this.state.dungeon;
 
-    // Piso da câmara subterrânea do poço
+    // Piso da câmara subterrânea do poço (grid 32x32 com fallback cinza escuro)
     ctx.fillStyle = '#121c1f';
     ctx.fillRect(0, 0, w, h);
+    for (let ty = 0; ty < h; ty += 32) {
+      for (let tx = 0; tx < w; tx += 32) {
+        drawSprite(ctx, 'tile-piso-poco', tx + 16, ty + 16, 32, 32, now);
+      }
+    }
 
     // Paredes de pedra em volta
     ctx.strokeStyle = '#2c3d42';

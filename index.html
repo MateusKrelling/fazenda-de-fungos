@@ -7,7 +7,7 @@
   <meta name="description" content="Administre uma fazenda mágica de cogumelos em uma floresta secreta. Cultive fungos em tempo real, prepare poções, chás e ervas de fumo, explore a masmorra do poço e atenda pedidos de criaturas." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -18,7 +18,10 @@
     <!-- Tela Inicial com História -->
     <div class="welcome-overlay" id="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
       <div class="welcome-card">
-        <div class="welcome-badge">🍄 Aldeia dos Gnomos • Floresta Secreta</div>
+        <div class="welcome-badge">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-emblema-bosque/ui-emblema-bosque.gif" alt="" width="18" height="18" />
+          Aldeia dos Gnomos • Floresta Secreta
+        </div>
         <h2 class="welcome-title" id="welcome-title">Bosque dos Esporos</h2>
         <p class="welcome-story">
           Escondida sob a copa das árvores ancestrais vive a <strong>Aldeia dos Gnomos</strong>, famosa pelos seus fungos bioluminescentes, chás perfumados, poções e ervas de cachimbo.
@@ -27,13 +30,16 @@
           Você herdou uma clareira mágica: <strong>não precisa movimentar o personagem</strong> — apenas administre os canteiros em tempo real, macere ingredientes no pilão, atenda pedidos das criaturas da floresta e acompanhe seu gnomo descendo o <strong>Poço das Sombras</strong> em busca de tesouros, receitas lendárias e companheiros animais.
         </p>
         <div class="welcome-highlights">
-          <span>🌱 Plante 1 → Colha 2</span>
-          <span>🥣 Macere no Pilão</span>
-          <span>🕳️ Explore o Poço</span>
-          <span>🐾 Choque Pets</span>
+          <span><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-canteiros/ui-icone-canteiros.png" alt="" width="16" height="16" /> Plante 1 → Colha 2</span>
+          <span><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-pilao-alquimia/fazenda-pilao-alquimia.gif" alt="" width="16" height="16" /> Macere no Pilão</span>
+          <span><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-poco/ui-icone-poco.png" alt="" width="16" height="16" /> Explore o Poço</span>
+          <span><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-pets/ui-icone-pets.png" alt="" width="16" height="16" /> Choque Pets</span>
         </div>
         <div class="welcome-actions">
-          <button class="btn btn-primary btn-welcome" id="btn-start-game">🌿 Entrar na Aldeia</button>
+          <button class="btn btn-primary btn-welcome" id="btn-start-game">
+            <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-emblema-bosque/ui-emblema-bosque.gif" alt="" width="20" height="20" />
+            Entrar na Aldeia
+          </button>
         </div>
       </div>
     </div>
@@ -41,7 +47,9 @@
     <!-- HUD Superior Flutuante -->
     <header class="hud-top">
       <div class="hud-brand">
-        <span class="brand-emblem" aria-hidden="true">🍄</span>
+        <span class="brand-emblem" aria-hidden="true">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-emblema-bosque/ui-emblema-bosque.gif" alt="" width="28" height="28" />
+        </span>
         <div>
           <h1 class="brand-title">Bosque dos Esporos</h1>
           <p class="brand-subtitle">Aldeia dos Gnomos • Arraste o mapa para explorar</p>
@@ -50,12 +58,12 @@
 
       <div class="hud-stats">
         <div class="stat-pill gold-pill" id="stat-gold" title="Ouro acumulado">
-          <span>🪙</span>
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-ui-moeda-ouro/fazenda-ui-moeda-ouro.gif" alt="" width="18" height="18" />
           <strong id="gold-value">65</strong>
           <span class="stat-label">Ouro</span>
         </div>
         <div class="stat-pill" id="stat-gnome-status" title="Atividade atual do seu gnomo">
-          <span>🧙‍♂️</span>
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-gnomo-heroi/fazenda-gnomo-heroi.gif" alt="" width="20" height="20" />
           <strong id="gnome-action-text">Passeando</strong>
         </div>
         <div class="stat-pill" id="stat-queue" title="Tarefas na fila do gnomo">
@@ -69,7 +77,9 @@
         <button class="hud-icon-btn" id="btn-focus-gnome" title="Centralizar câmera no seu gnomo">🎯</button>
         <button class="hud-icon-btn" id="btn-zoom-in" title="Aproximar câmera">➕</button>
         <button class="hud-icon-btn" id="btn-zoom-out" title="Afastar câmera">➖</button>
-        <button class="hud-icon-btn" id="btn-save-reset" title="Configurações">⚙️</button>
+        <button class="hud-icon-btn" id="btn-save-reset" title="Configurações">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-config/ui-icone-config.png" alt="Configurações" width="18" height="18" />
+        </button>
       </div>
     </header>
 
@@ -97,33 +107,33 @@
 
       <nav class="menu-dock" aria-label="Menus do jogo">
         <button class="dock-btn" data-menu="farm" id="tab-farm">
-          <span class="dock-icon">🌱</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-canteiros/ui-icone-canteiros.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Canteiros</span>
         </button>
         <button class="dock-btn" data-menu="gnome" id="tab-gnome">
-          <span class="dock-icon">🧙‍♂️</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-gnomo-heroi/fazenda-gnomo-heroi.gif" alt="" width="20" height="20" /></span>
           <span class="dock-label">Gnomo</span>
           <span class="badge" id="skill-badge" style="display:none">0</span>
         </button>
         <button class="dock-btn" data-menu="pets" id="tab-pets">
-          <span class="dock-icon">🐾</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-pets/ui-icone-pets.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Pets</span>
         </button>
         <button class="dock-btn" data-menu="craft" id="tab-craft">
-          <span class="dock-icon">⚗️</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-pilao-alquimia/fazenda-pilao-alquimia.gif" alt="" width="20" height="20" /></span>
           <span class="dock-label">Alquimia</span>
         </button>
         <button class="dock-btn" data-menu="dungeon" id="tab-dungeon">
-          <span class="dock-icon">🕳️</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-poco/ui-icone-poco.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Poço</span>
         </button>
         <button class="dock-btn" data-menu="orders" id="tab-orders">
-          <span class="dock-icon">📜</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-ui-pergaminho-pedido/fazenda-ui-pergaminho-pedido.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Pedidos</span>
           <span class="badge" id="orders-badge">0</span>
         </button>
         <button class="dock-btn" data-menu="market" id="tab-market">
-          <span class="dock-icon">🛒</span>
+          <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-mercado/ui-icone-mercado.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Mercado</span>
         </button>
       </nav>
@@ -135,7 +145,10 @@
     <div class="dungeon-modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="dungeon-viewer-title">🕳️ Descida no Poço — Andar <span id="dv-floor">1</span></h2>
+          <h2 id="dungeon-viewer-title">
+            <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-poco/ui-icone-poco.png" alt="" width="20" height="20" />
+            Descida no Poço — Andar <span id="dv-floor">1</span>
+          </h2>
           <p class="muted-text" id="dv-subtitle">O gnomo luta usando seu cachimbo mágico</p>
         </div>
         <button class="btn btn-gold" id="btn-rescue-bucket">🪣 Pedir Socorro (Balde)</button>
@@ -146,7 +159,10 @@
       <div class="dv-bars">
         <div class="dv-unit">
           <div class="section-header">
-            <strong>🧙‍♂️ Gnomo (Nv.<span id="dv-level">1</span>)</strong>
+            <strong>
+              <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-gnomo-heroi/fazenda-gnomo-heroi.gif" alt="" width="18" height="18" />
+              Gnomo (Nv.<span id="dv-level">1</span>)
+            </strong>
             <span id="dv-gnome-hp-text">60/60 HP</span>
           </div>
           <div class="progress-track"><div class="progress-fill" id="dv-gnome-hp-bar" style="width:100%"></div></div>
@@ -172,16 +188,22 @@
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
         <div>
-          <h2 id="mortar-title">🥣 Macerar no Pilão</h2>
+          <h2 id="mortar-title">
+            <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-pilao-alquimia/fazenda-pilao-alquimia.gif" alt="" width="20" height="20" />
+            Macerar no Pilão
+          </h2>
           <p class="muted-text" id="mortar-recipe-name">Preparando ingredientes...</p>
         </div>
         <button class="drawer-close-btn" id="btn-close-mortar" aria-label="Cancelar">✕</button>
       </div>
-      <canvas id="mortar-canvas" width="390" height="200" style="width:100%;border-radius:12px;border:1px solid var(--border-subtle);background:#121b15;cursor:pointer;"></canvas>
+      <canvas id="mortar-canvas" width="390" height="200" style="width:100%;border-radius:4px;border:2px solid var(--border-wood);background:#121b15;cursor:pointer;"></canvas>
       <div class="progress-track"><div class="progress-fill gold" id="mortar-progress-bar" style="width:0%"></div></div>
       <div class="card-actions">
         <span class="muted-text" id="mortar-pct-text">0% macerado</span>
-        <button class="btn btn-primary" id="btn-grind-mortar">🥣 Macerar (Clique ou Segure)</button>
+        <button class="btn btn-primary" id="btn-grind-mortar">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-pilao-alquimia/fazenda-pilao-alquimia.gif" alt="" width="16" height="16" />
+          Macerar (Clique ou Segure)
+        </button>
       </div>
     </div>
   </div>

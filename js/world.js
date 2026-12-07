@@ -96,20 +96,96 @@ export class ForestWorld {
   }
 
   _generateTrees() {
+    let seed = 421337;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const cx = 1320;
+    const cy = 825;
     const trees = [];
-    for (let x = 80; x < WORLD_W; x += 120) {
-      trees.push({ x: x + (x % 3) * 14, y: 95 + (x % 2) * 35, r: 52 + (x % 3) * 10 });
-      trees.push({ x: x + 30, y: WORLD_H - 95 - (x % 2) * 30, r: 54 + (x % 2) * 12 });
-    }
-    for (let y = 200; y < WORLD_H - 180; y += 130) {
-      trees.push({ x: 110 + (y % 2) * 40, y, r: 55 });
-      trees.push({ x: WORLD_W - 110 - (y % 2) * 40, y, r: 55 });
-    }
-    const extras = [
-      [280, 420, 48], [260, 880, 50], [600, 380, 44], [1160, 390, 46],
-      [1920, 480, 52], [1900, 920, 50], [820, 1080, 48], [1690, 1080, 46]
+
+    const isBlocked = (x, y, pad = 75) => {
+      if (x < 30 || x > WORLD_W - 30 || y < 30 || y > WORLD_H - 30) return true;
+      // Abertura natural no Portão da Fronteira (leste)
+      if (x > 2240 && Math.abs(y - 820) < 135) return true;
+      // Leito do rio
+      if (Math.abs(x - 1695) < 55) return true;
+
+      for (const st of Object.values(STATIONS)) {
+        if (Math.hypot(x - st.x, y - st.y) < pad + 55) return true;
+      }
+      for (const h of NPC_HOUSES) {
+        if (Math.hypot(x - h.x, y - h.y) < pad + 55) return true;
+      }
+      for (const farm of NPC_FARMS) {
+        const fw = farm.cols * 78;
+        const fh = farm.rows * 58;
+        if (x > farm.x - pad && x < farm.x + fw + pad && y > farm.y - pad && y < farm.y + fh + pad) {
+          return true;
+        }
+      }
+      for (const r of this.plotRects) {
+        if (x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    // 3 camadas radiais orgânicas ao redor da elipse da aldeia
+    const layers = [
+      { rx: 1170, ry: 670, count: 56, jitterR: 36, rMin: 46, rMax: 60 },
+      { rx: 1265, ry: 745, count: 64, jitterR: 42, rMin: 50, rMax: 66 },
+      { rx: 1365, ry: 825, count: 68, jitterR: 48, rMin: 52, rMax: 70 }
     ];
-    for (const [x, y, r] of extras) trees.push({ x, y, r });
+
+    for (const layer of layers) {
+      const step = (Math.PI * 2) / layer.count;
+      for (let i = 0; i < layer.count; i++) {
+        const angle = i * step + (rand() - 0.5) * step * 0.55;
+        const radialOffset = (rand() - 0.5) * 2 * layer.jitterR;
+        const x = Math.round(cx + Math.cos(angle) * (layer.rx + radialOffset));
+        const y = Math.round(cy + Math.sin(angle) * (layer.ry + radialOffset * 0.65));
+        if (isBlocked(x, y, 72)) continue;
+        const r = Math.round(layer.rMin + rand() * (layer.rMax - layer.rMin));
+        trees.push({ x, y, r, kind: 'tree', variant: Math.floor(rand() * 4) });
+      }
+    }
+
+    // Preenchimento denso nos 4 cantos fora da elipse
+    const cornerZones = [
+      [60, 420, 60, 280],
+      [2180, 2540, 60, 280],
+      [60, 420, 1370, 1590],
+      [2180, 2540, 1370, 1590]
+    ];
+    for (const [xMin, xMax, yMin, yMax] of cornerZones) {
+      for (let i = 0; i < 9; i++) {
+        const x = Math.round(xMin + rand() * (xMax - xMin));
+        const y = Math.round(yMin + rand() * (yMax - yMin));
+        if (isBlocked(x, y, 65)) continue;
+        const r = Math.round(50 + rand() * 18);
+        trees.push({ x, y, r, kind: 'tree', variant: Math.floor(rand() * 4) });
+      }
+    }
+
+    // Arbustos de esporos espalhados organicamente nas bordas da clareira
+    const bushCount = 36;
+    const bushStep = (Math.PI * 2) / bushCount;
+    for (let i = 0; i < bushCount; i++) {
+      const angle = i * bushStep + (rand() - 0.5) * bushStep * 0.7;
+      const radialOffset = (rand() - 0.5) * 60;
+      const x = Math.round(cx + Math.cos(angle) * (1090 + radialOffset));
+      const y = Math.round(cy + Math.sin(angle) * (610 + radialOffset * 0.6));
+      if (isBlocked(x, y, 52)) continue;
+      const r = Math.round(22 + rand() * 8);
+      trees.push({ x, y, r, kind: 'bush', variant: 0 });
+    }
+
+    // Ordenação por Y para profundidade natural
+    trees.sort((a, b) => a.y - b.y);
     return trees;
   }
 
@@ -302,7 +378,7 @@ export class ForestWorld {
     ctx.scale(this.cam.zoom, this.cam.zoom);
     ctx.translate(-this.cam.x, -this.cam.y);
 
-    drawTerrainAndPaths(ctx, WORLD_W, WORLD_H, STATIONS);
+    drawTerrainAndPaths(ctx, WORLD_W, WORLD_H, STATIONS, now);
     drawRiverAndBridges(ctx, WORLD_H, now);
     drawVillagePlaza(ctx, STATIONS.well, now);
     drawNpcFarms(ctx, NPC_FARMS, now);
