@@ -54,6 +54,11 @@ export const SPRITE_META = {
   'fazenda-incubadora-ovos': ANIM_16_32,
   'escada-masmorra': STATIC_32,
   'tile-piso-poco': STATIC_32,
+  'tile-gramado-floresta': STATIC_32,
+  'tile-gramado-flores': ANIM_16_32,
+  'tile-caminho-terra': STATIC_32,
+  'tile-praca-pedra': STATIC_32,
+  'tile-rio-agua': ANIM_16_32,
   'balde-resgate-poco': ANIM_16_32,
   'projetil-fumaca': ANIM_16_16,
 
@@ -137,7 +142,13 @@ export const SPRITE_META = {
   'fazenda-ui-pocao-cura': ANIM_16_32,
   'fazenda-ui-cha-especial': ANIM_16_32,
   'fazenda-ui-cachimbo': ANIM_16_32,
-  'fazenda-ui-pergaminho-pedido': STATIC_32
+  'fazenda-ui-pergaminho-pedido': STATIC_32,
+
+  // Minigame Macerar no Pilão
+  'macerar-bancada-madeira': { w: 96, h: 32, frames: 1, fps: 1, animated: false },
+  'macerar-tigela-pilao': { w: 64, h: 48, frames: 1, fps: 1, animated: false },
+  'macerar-mao-pilao': { w: 32, h: 48, frames: 1, fps: 1, animated: false },
+  'macerar-frasco-vidro': { w: 32, h: 32, frames: 2, fps: 2, animated: true }
 };
 
 export const MUSHROOM_SPRITES = {

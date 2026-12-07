@@ -2,6 +2,8 @@ import { MUSHROOMS } from '../data.js';
 import { getPlotProgress, isPlotReady } from '../state.js';
 import {
   drawSprite,
+  getLoadedImage,
+  SPRITE_META,
   MUSHROOM_SPRITES,
   HOUSE_SPRITES,
   NPC_SPRITES
@@ -13,6 +15,55 @@ const TREE_SPRITES = [
   'arvore-cogumelo-gigante',
   'arvore-salgueiro-lunar'
 ];
+
+const FLOWER_PATCHES = [
+  { x: 460, y: 610 },
+  { x: 520, y: 980 },
+  { x: 840, y: 620 },
+  { x: 960, y: 980 },
+  { x: 1080, y: 540 },
+  { x: 1140, y: 1080 },
+  { x: 1480, y: 580 },
+  { x: 1520, y: 1020 },
+  { x: 1840, y: 680 },
+  { x: 1920, y: 960 },
+  { x: 2080, y: 620 },
+  { x: 2040, y: 1040 },
+  { x: 760, y: 1160 },
+  { x: 1260, y: 1220 },
+  { x: 1380, y: 420 },
+  { x: 640, y: 480 }
+];
+
+const patternCache = new Map();
+
+function getTilePattern(ctx, assetId, tileSize = 64, now = 0) {
+  const img = getLoadedImage(assetId);
+  const meta = SPRITE_META[assetId];
+  if (!img || !meta || typeof document === 'undefined') return null;
+
+  const frame = meta.animated
+    ? Math.floor(((now / 1000) * meta.fps) % meta.frames)
+    : 0;
+  const cacheKey = `${assetId}:${tileSize}:${frame}`;
+  if (patternCache.has(cacheKey)) {
+    return patternCache.get(cacheKey);
+  }
+
+  const off = document.createElement('canvas');
+  off.width = tileSize;
+  off.height = tileSize;
+  const offCtx = off.getContext('2d');
+  if (!offCtx) return null;
+
+  offCtx.imageSmoothingEnabled = false;
+  offCtx.drawImage(img, frame * meta.w, 0, meta.w, meta.h, 0, 0, tileSize, tileSize);
+  const pattern = ctx.createPattern(off, 'repeat');
+  if (pattern) {
+    patternCache.set(cacheKey, pattern);
+  }
+  return pattern;
+}
 
 export function drawStationLabel(ctx, x, y, text) {
   ctx.save();
@@ -29,43 +80,90 @@ export function drawStationLabel(ctx, x, y, text) {
 }
 
 export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
-  ctx.fillStyle = '#15271a';
-  ctx.fillRect(0, 0, worldW, worldH);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
 
-  ctx.beginPath();
-  ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#1d3422';
-  ctx.fill();
+  const grassPattern = getTilePattern(ctx, 'tile-gramado-floresta', 64, now);
+  if (grassPattern) {
+    ctx.fillStyle = grassPattern;
+    ctx.fillRect(0, 0, worldW, worldH);
 
-  ctx.beginPath();
-  ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#233d28';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(224, 179, 84, 0.22)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
+    // Brilho suave da clareira central preservando a textura pixel art
+    ctx.beginPath();
+    ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(165, 228, 138, 0.08)';
+    ctx.fill();
 
-  ctx.strokeStyle = 'rgba(104, 82, 56, 0.5)';
-  ctx.lineWidth = 32;
+    ctx.beginPath();
+    ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(232, 202, 118, 0.07)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 179, 84, 0.24)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#15271a';
+    ctx.fillRect(0, 0, worldW, worldH);
+
+    ctx.beginPath();
+    ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#1d3422';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#233d28';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 179, 84, 0.22)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  for (const patch of FLOWER_PATCHES) {
+    drawSprite(ctx, 'tile-gramado-flores', patch.x, patch.y, 48, 48, now);
+  }
+
+  const tracePaths = () => {
+    ctx.beginPath();
+    ctx.moveTo(stations.home.x, stations.home.y + 20);
+    ctx.lineTo(730, 820);
+    ctx.lineTo(stations.well.x, stations.well.y);
+    ctx.lineTo(stations.market.x, stations.market.y);
+    ctx.moveTo(stations.alchemy.x, stations.alchemy.y);
+    ctx.lineTo(620, 880);
+    ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(1320, 440);
+    ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(1880, 560);
+    ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(1540, 1240);
+    ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(880, 360);
+    ctx.moveTo(stations.well.x, stations.well.y);
+    ctx.lineTo(990, 1280);
+  };
+
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(stations.home.x, stations.home.y + 20);
-  ctx.lineTo(730, 820);
-  ctx.lineTo(stations.well.x, stations.well.y);
-  ctx.lineTo(stations.market.x, stations.market.y);
-  ctx.moveTo(stations.alchemy.x, stations.alchemy.y);
-  ctx.lineTo(620, 880);
-  ctx.moveTo(stations.well.x, stations.well.y);
-  ctx.lineTo(1320, 440);
-  ctx.moveTo(stations.well.x, stations.well.y);
-  ctx.lineTo(1880, 560);
-  ctx.moveTo(stations.well.x, stations.well.y);
-  ctx.lineTo(1540, 1240);
-  ctx.moveTo(stations.well.x, stations.well.y);
-  ctx.lineTo(880, 360);
-  ctx.moveTo(stations.well.x, stations.well.y);
-  ctx.lineTo(990, 1280);
-  ctx.stroke();
+  ctx.lineJoin = 'round';
+
+  const dirtPattern = getTilePattern(ctx, 'tile-caminho-terra', 64, now);
+  if (dirtPattern) {
+    ctx.strokeStyle = 'rgba(34, 24, 15, 0.48)';
+    ctx.lineWidth = 40;
+    tracePaths();
+    ctx.stroke();
+
+    ctx.strokeStyle = dirtPattern;
+    ctx.lineWidth = 32;
+    tracePaths();
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = 'rgba(104, 82, 56, 0.5)';
+    ctx.lineWidth = 32;
+    tracePaths();
+    ctx.stroke();
+  }
+  ctx.restore();
 
   ctx.save();
   if (!drawSprite(ctx, 'fazenda-portao-fronteira', stations.market.x + 126, stations.market.y - 12, 128, 128, now)) {
@@ -83,21 +181,41 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
 
 export function drawRiverAndBridges(ctx, worldH, now) {
   ctx.save();
-  ctx.strokeStyle = '#265c66';
-  ctx.lineWidth = 46;
+  ctx.imageSmoothingEnabled = false;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(1700, 0);
-  ctx.bezierCurveTo(1640, 420, 1740, 680, 1690, 940);
-  ctx.bezierCurveTo(1650, 1220, 1760, 1440, 1700, worldH);
-  ctx.stroke();
+  ctx.lineJoin = 'round';
 
-  ctx.strokeStyle = 'rgba(130, 226, 232, 0.28)';
-  ctx.lineWidth = 10;
-  ctx.setLineDash([18, 22]);
-  ctx.lineDashOffset = -(now / 35);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  const traceRiver = () => {
+    ctx.beginPath();
+    ctx.moveTo(1700, 0);
+    ctx.bezierCurveTo(1640, 420, 1740, 680, 1690, 940);
+    ctx.bezierCurveTo(1650, 1220, 1760, 1440, 1700, worldH);
+  };
+
+  const riverPattern = getTilePattern(ctx, 'tile-rio-agua', 64, now);
+  if (riverPattern) {
+    ctx.strokeStyle = 'rgba(18, 42, 36, 0.58)';
+    ctx.lineWidth = 56;
+    traceRiver();
+    ctx.stroke();
+
+    ctx.strokeStyle = riverPattern;
+    ctx.lineWidth = 46;
+    traceRiver();
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#265c66';
+    ctx.lineWidth = 46;
+    traceRiver();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(130, 226, 232, 0.28)';
+    ctx.lineWidth = 10;
+    ctx.setLineDash([18, 22]);
+    ctx.lineDashOffset = -(now / 35);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   for (const by of [820, 520]) {
     if (!drawSprite(ctx, 'fazenda-ponte-madeira', 1696, by, 108, 72, now)) {
@@ -117,7 +235,10 @@ export function drawVillagePlaza(ctx, wellPos, now) {
   const px = wellPos.x;
   const py = wellPos.y;
 
-  ctx.fillStyle = 'rgba(116, 114, 102, 0.34)';
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  const plazaPattern = getTilePattern(ctx, 'tile-praca-pedra', 64, now);
+  ctx.fillStyle = plazaPattern || 'rgba(116, 114, 102, 0.34)';
   ctx.beginPath();
   ctx.arc(px, py, 148, 0, Math.PI * 2);
   ctx.fill();
@@ -125,10 +246,11 @@ export function drawVillagePlaza(ctx, wellPos, now) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(146, 140, 122, 0.28)';
+  ctx.fillStyle = plazaPattern ? 'rgba(224, 200, 145, 0.12)' : 'rgba(146, 140, 122, 0.28)';
   ctx.beginPath();
   ctx.arc(px, py, 94, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
   const benches = [
     { x: px, y: py - 116, w: 56, h: 12 },
