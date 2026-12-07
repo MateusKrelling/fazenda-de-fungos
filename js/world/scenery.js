@@ -16,28 +16,97 @@ const TREE_SPRITES = [
   'arvore-salgueiro-lunar'
 ];
 
-const FLOWER_PATCHES = [
-  { x: 460, y: 610 },
-  { x: 520, y: 980 },
-  { x: 840, y: 620 },
-  { x: 960, y: 980 },
-  { x: 1080, y: 540 },
-  { x: 1140, y: 1080 },
-  { x: 1480, y: 580 },
-  { x: 1520, y: 1020 },
-  { x: 1840, y: 680 },
-  { x: 1920, y: 960 },
-  { x: 2080, y: 620 },
-  { x: 2040, y: 1040 },
-  { x: 760, y: 1160 },
-  { x: 1260, y: 1220 },
-  { x: 1380, y: 420 },
-  { x: 640, y: 480 }
-];
+function createSeededRandom(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+const GRASS_TINT = 'rgba(10, 26, 16, 0.36)';
+
+const FLOWER_PATCHES = (() => {
+  const rand = createSeededRandom(42197);
+  const patches = [];
+  let attempts = 0;
+  while (patches.length < 52 && attempts < 1400) {
+    attempts++;
+    const x = Math.round(170 + rand() * 2300);
+    const y = Math.round(160 + rand() * 1330);
+    // Evitar praça central
+    if (Math.hypot(x - 1320, y - 825) < 195) continue;
+    // Evitar faixa do rio
+    if (Math.abs(x - 1695) < 105) continue;
+    // Evitar interior imediato dos canteiros da fazenda
+    if (x > 460 && x < 860 && y > 690 && y < 960) continue;
+    // Evitar caminho horizontal principal (casa -> poço -> mercado)
+    if (y > 785 && y < 865 && x > 540 && x < 2160) continue;
+    // Evitar aglomeração excessiva
+    let tooClose = false;
+    for (const p of patches) {
+      if (Math.hypot(x - p.x, y - p.y) < 135) {
+        tooClose = true;
+        break;
+      }
+    }
+    if (tooClose) continue;
+    patches.push({ x, y });
+  }
+  return patches;
+})();
+
+const TERRAIN_PATCHES = (() => {
+  const rand = createSeededRandom(91337);
+  const colors = [
+    'rgba(10, 30, 18, 0.22)',
+    'rgba(38, 110, 58, 0.14)',
+    'rgba(116, 88, 42, 0.13)',
+    'rgba(18, 52, 34, 0.18)'
+  ];
+  const list = [];
+  for (let i = 0; i < 44; i++) {
+    list.push({
+      x: Math.round(120 + rand() * 2400),
+      y: Math.round(100 + rand() * 1450),
+      rx: Math.round(60 + rand() * 110),
+      ry: Math.round(40 + rand() * 75),
+      rot: rand() * Math.PI,
+      color: colors[i % colors.length]
+    });
+  }
+  return list;
+})();
+
+const TERRAIN_DETAILS = (() => {
+  const rand = createSeededRandom(73519);
+  const palette = [
+    '#2f6b3a', // trevo escuro
+    '#4c8f4a', // trevo claro
+    '#7c633b', // folha seca
+    '#9a7946', // folha âmbar
+    '#5e6b63'  // pedrinha
+  ];
+  const list = [];
+  for (let i = 0; i < 150; i++) {
+    const x = Math.round(90 + rand() * 2460);
+    const y = Math.round(80 + rand() * 1490);
+    if (Math.abs(x - 1695) < 60) continue;
+    list.push({
+      x,
+      y,
+      w: rand() > 0.5 ? 4 : 3,
+      h: rand() > 0.6 ? 4 : 3,
+      color: palette[Math.floor(rand() * palette.length)]
+    });
+  }
+  return list;
+})();
 
 const patternCache = new Map();
+const tintedTileCache = new Map();
 
-function getTilePattern(ctx, assetId, tileSize = 64, now = 0) {
+function getTilePattern(ctx, assetId, tileSize = 64, now = 0, tintColor = null) {
   const img = getLoadedImage(assetId);
   const meta = SPRITE_META[assetId];
   if (!img || !meta || typeof document === 'undefined') return null;
@@ -45,7 +114,7 @@ function getTilePattern(ctx, assetId, tileSize = 64, now = 0) {
   const frame = meta.animated
     ? Math.floor(((now / 1000) * meta.fps) % meta.frames)
     : 0;
-  const cacheKey = `${assetId}:${tileSize}:${frame}`;
+  const cacheKey = `${assetId}:${tileSize}:${frame}:${tintColor || ''}`;
   if (patternCache.has(cacheKey)) {
     return patternCache.get(cacheKey);
   }
@@ -58,11 +127,44 @@ function getTilePattern(ctx, assetId, tileSize = 64, now = 0) {
 
   offCtx.imageSmoothingEnabled = false;
   offCtx.drawImage(img, frame * meta.w, 0, meta.w, meta.h, 0, 0, tileSize, tileSize);
+  if (tintColor) {
+    offCtx.fillStyle = tintColor;
+    offCtx.fillRect(0, 0, tileSize, tileSize);
+  }
   const pattern = ctx.createPattern(off, 'repeat');
   if (pattern) {
     patternCache.set(cacheKey, pattern);
   }
   return pattern;
+}
+
+function getTintedTileCanvas(assetId, tileSize = 48, now = 0, tintColor = null) {
+  const img = getLoadedImage(assetId);
+  const meta = SPRITE_META[assetId];
+  if (!img || !meta || typeof document === 'undefined') return null;
+
+  const frame = meta.animated
+    ? Math.floor(((now / 1000) * meta.fps) % meta.frames)
+    : 0;
+  const cacheKey = `${assetId}:${tileSize}:${frame}:${tintColor || ''}`;
+  if (tintedTileCache.has(cacheKey)) {
+    return tintedTileCache.get(cacheKey);
+  }
+
+  const off = document.createElement('canvas');
+  off.width = tileSize;
+  off.height = tileSize;
+  const offCtx = off.getContext('2d');
+  if (!offCtx) return null;
+
+  offCtx.imageSmoothingEnabled = false;
+  offCtx.drawImage(img, frame * meta.w, 0, meta.w, meta.h, 0, 0, tileSize, tileSize);
+  if (tintColor) {
+    offCtx.fillStyle = tintColor;
+    offCtx.fillRect(0, 0, tileSize, tileSize);
+  }
+  tintedTileCache.set(cacheKey, off);
+  return off;
 }
 
 export function drawStationLabel(ctx, x, y, text) {
@@ -83,44 +185,82 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  const grassPattern = getTilePattern(ctx, 'tile-gramado-floresta', 64, now);
+  const grassPattern = getTilePattern(ctx, 'tile-gramado-floresta', 64, now, GRASS_TINT);
   if (grassPattern) {
     ctx.fillStyle = grassPattern;
     ctx.fillRect(0, 0, worldW, worldH);
-
-    // Brilho suave da clareira central preservando a textura pixel art
-    ctx.beginPath();
-    ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(165, 228, 138, 0.08)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(232, 202, 118, 0.07)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(224, 179, 84, 0.24)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
   } else {
     ctx.fillStyle = '#15271a';
     ctx.fillRect(0, 0, worldW, worldH);
-
-    ctx.beginPath();
-    ctx.ellipse(1320, 825, 1140, 640, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#1d3422';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#233d28';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(224, 179, 84, 0.22)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
   }
 
+  // Manchas orgânicas sutis para quebrar repetição do tile
+  for (const patch of TERRAIN_PATCHES) {
+    ctx.beginPath();
+    ctx.ellipse(patch.x, patch.y, patch.rx, patch.ry, patch.rot, 0, Math.PI * 2);
+    ctx.fillStyle = patch.color;
+    ctx.fill();
+  }
+
+  // Clareira central com tom verde-musgo acolhedor
+  const gladeGrad = ctx.createRadialGradient(1320, 825, 120, 1320, 825, 920);
+  gladeGrad.addColorStop(0, 'rgba(116, 168, 78, 0.15)');
+  gladeGrad.addColorStop(0.65, 'rgba(84, 134, 62, 0.07)');
+  gladeGrad.addColorStop(1, 'rgba(84, 134, 62, 0)');
+  ctx.fillStyle = gladeGrad;
+  ctx.fillRect(0, 0, worldW, worldH);
+
+  // Área da fazenda com tom verde-oliva mais quente
+  const farmGrad = ctx.createRadialGradient(660, 825, 60, 660, 825, 420);
+  farmGrad.addColorStop(0, 'rgba(186, 158, 76, 0.16)');
+  farmGrad.addColorStop(0.7, 'rgba(156, 134, 68, 0.06)');
+  farmGrad.addColorStop(1, 'rgba(156, 134, 68, 0)');
+  ctx.fillStyle = farmGrad;
+  ctx.fillRect(220, 400, 880, 850);
+
+  ctx.beginPath();
+  ctx.ellipse(660, 825, 390, 270, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(224, 179, 84, 0.22)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Margens próximas ao rio com nuance verde-azulada úmida
+  const riverBankGrad = ctx.createLinearGradient(1510, 0, 1880, 0);
+  riverBankGrad.addColorStop(0, 'rgba(18, 86, 92, 0)');
+  riverBankGrad.addColorStop(0.5, 'rgba(20, 96, 100, 0.24)');
+  riverBankGrad.addColorStop(1, 'rgba(18, 86, 92, 0)');
+  ctx.fillStyle = riverBankGrad;
+  ctx.fillRect(1510, 0, 370, worldH);
+
+  // Vinheta musgosa nas bordas externas da floresta
+  const vignetteGrad = ctx.createRadialGradient(
+    worldW * 0.5,
+    worldH * 0.5,
+    Math.min(worldW, worldH) * 0.36,
+    worldW * 0.5,
+    worldH * 0.5,
+    Math.hypot(worldW, worldH) * 0.54
+  );
+  vignetteGrad.addColorStop(0, 'rgba(8, 22, 14, 0)');
+  vignetteGrad.addColorStop(0.62, 'rgba(8, 22, 14, 0.14)');
+  vignetteGrad.addColorStop(1, 'rgba(8, 22, 14, 0.38)');
+  ctx.fillStyle = vignetteGrad;
+  ctx.fillRect(0, 0, worldW, worldH);
+
+  // Detalhes sutis em pixel art (trevos, folhas caídas, pedrinhas)
+  for (const d of TERRAIN_DETAILS) {
+    ctx.fillStyle = d.color;
+    ctx.fillRect(d.x, d.y, d.w, d.h);
+  }
+
+  // Patches de flores com o mesmo escurecimento suave do gramado
+  const flowerTile = getTintedTileCanvas('tile-gramado-flores', 48, now, GRASS_TINT);
   for (const patch of FLOWER_PATCHES) {
-    drawSprite(ctx, 'tile-gramado-flores', patch.x, patch.y, 48, 48, now);
+    if (flowerTile) {
+      ctx.drawImage(flowerTile, patch.x - 24, patch.y - 24);
+    } else {
+      drawSprite(ctx, 'tile-gramado-flores', patch.x, patch.y, 48, 48, now);
+    }
   }
 
   const tracePaths = () => {
@@ -182,14 +322,21 @@ export function drawTerrainAndPaths(ctx, worldW, worldH, stations, now = 0) {
 export function drawRiverAndBridges(ctx, worldH, now) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.lineCap = 'round';
+
+  // Clip estrito nos limites do mapa para evitar vazamento do rio nas bordas superior/inferior
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 2640, worldH);
+  ctx.clip();
+
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
 
   const traceRiver = () => {
     ctx.beginPath();
-    ctx.moveTo(1700, 0);
+    ctx.moveTo(1700, -32);
     ctx.bezierCurveTo(1640, 420, 1740, 680, 1690, 940);
-    ctx.bezierCurveTo(1650, 1220, 1760, 1440, 1700, worldH);
+    ctx.bezierCurveTo(1650, 1220, 1760, 1440, 1700, worldH + 32);
   };
 
   const riverPattern = getTilePattern(ctx, 'tile-rio-agua', 64, now);
@@ -216,6 +363,7 @@ export function drawRiverAndBridges(ctx, worldH, now) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  ctx.restore();
 
   for (const by of [820, 520]) {
     if (!drawSprite(ctx, 'fazenda-ponte-madeira', 1696, by, 108, 72, now)) {
