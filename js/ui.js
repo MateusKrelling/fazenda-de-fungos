@@ -60,6 +60,42 @@ export function closeDungeonSummaryModal() {
   if (modal) modal.classList.add('hidden');
 }
 
+export function closeWelcomeBackModal() {
+  const modal = document.getElementById('welcome-back-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+export function showWelcomeBackModal({ awaySeconds = 0, readyPlots = 0, craftsCompleted = 0, readyEggs = 0 }) {
+  const modal = document.getElementById('welcome-back-modal');
+  if (!modal) return;
+
+  const awayEl = document.getElementById('wb-away-time');
+  const statsEl = document.getElementById('wb-stats');
+
+  if (awayEl) {
+    awayEl.textContent = `Você ficou fora por ${formatTime(awaySeconds)}. Veja o que avançou na aldeia:`;
+  }
+
+  if (statsEl) {
+    statsEl.innerHTML = html`
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('ui-icone-canteiros', '🍄', 16)} Prontos para colher</span>
+        <strong class="summary-stat-val">${readyPlots}</strong>
+      </div>
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('fazenda-pilao-alquimia', '⚗️', 16)} Alquimias concluídas</span>
+        <strong class="summary-stat-val">${craftsCompleted}</strong>
+      </div>
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('ovo-pet-misterioso', '🥚', 16)} Ovos prontos</span>
+        <strong class="summary-stat-val">${readyEggs}</strong>
+      </div>
+    `;
+  }
+
+  modal.classList.remove('hidden');
+}
+
 export function showDungeonSummaryModal(summary) {
   const modal = document.getElementById('dungeon-summary-modal');
   if (!modal) return;
@@ -163,16 +199,52 @@ export function renderHud(state, world, now) {
   document.getElementById('gnome-action-text').textContent = world.gnome.actionLabel;
   document.getElementById('queue-count').textContent = world.getQueueLength();
 
-  const readyOrders = state.orders.filter((o) => (state.inventory[o.itemId] || 0) >= o.qty).length;
+  const readyPlots = state.plots.filter((p) => isPlotReady(p, now)).length;
+  const farmBadge = document.getElementById('farm-badge');
+  if (farmBadge) {
+    farmBadge.textContent = readyPlots;
+    farmBadge.classList.toggle('hidden', readyPlots === 0);
+  }
+
+  const readyEggs = (state.incubatingEggs || []).filter((e) => now >= e.endsAt).length;
+  const petsBadge = document.getElementById('pets-badge');
+  if (petsBadge) {
+    petsBadge.textContent = readyEggs;
+    petsBadge.classList.toggle('hidden', readyEggs === 0);
+  }
+
+  const dailyReady =
+    state.daily?.order &&
+    !state.daily.completed &&
+    (state.inventory[state.daily.order.itemId] || 0) >= state.daily.order.qty
+      ? 1
+      : 0;
+  const readyOrders = state.orders.filter((o) => (state.inventory[o.itemId] || 0) >= o.qty).length + dailyReady;
   const badge = document.getElementById('orders-badge');
-  badge.textContent = readyOrders;
-  badge.style.display = readyOrders > 0 ? 'inline-block' : 'none';
+  if (badge) {
+    badge.textContent = readyOrders;
+    badge.style.display = readyOrders > 0 ? 'inline-block' : 'none';
+  }
 
   const skillBadge = document.getElementById('skill-badge');
   if (skillBadge) {
     const sp = state.skillPoints || 0;
     skillBadge.textContent = sp;
     skillBadge.style.display = sp > 0 ? 'inline-block' : 'none';
+  }
+
+  let nextTitle = 'Bosque dos Esporos — Fazenda de Fungos';
+  if (state.dungeon?.active) {
+    nextTitle = `[Poço A${state.dungeon.floor}] Bosque dos Esporos`;
+  } else if (readyEggs > 0) {
+    nextTitle = '[Ovo pronto!] Bosque dos Esporos';
+  } else if (readyPlots > 0) {
+    nextTitle = `[${readyPlots} prontos] Bosque dos Esporos`;
+  } else if (readyOrders > 0) {
+    nextTitle = `[${readyOrders} pedidos] Bosque dos Esporos`;
+  }
+  if (document.title !== nextTitle) {
+    document.title = nextTitle;
   }
 
   const buffsBar = document.getElementById('buffs-bar');
@@ -187,10 +259,20 @@ export function renderHud(state, world, now) {
     .join('');
 }
 
-export function renderQuickSeeds(state, onSelectSeed) {
+export function renderQuickSeeds(state, onSelectSeed, onHarvestAndReplant) {
   const container = document.getElementById('quick-seed-chips');
   if (!container) return;
   container.replaceChildren();
+
+  const quickBtn = document.createElement('button');
+  quickBtn.className = 'seed-chip seed-chip-action';
+  quickBtn.dataset.action = 'harvest-and-replant';
+  quickBtn.innerHTML = html`${iconOrEmoji('fazenda-cogumelo-brilho', '🍄', 16)} Colher &amp; Plantar`;
+  quickBtn.title = 'Colhe todos os canteiros prontos e planta o fungo selecionado nos vazios';
+  quickBtn.addEventListener('click', () => {
+    if (onHarvestAndReplant) onHarvestAndReplant();
+  });
+  container.appendChild(quickBtn);
 
   Object.values(MUSHROOMS).forEach((m) => {
     const qty = state.inventory[m.id] || 0;
@@ -235,6 +317,7 @@ export function initPanelDelegation(actions) {
       case 'equip-pet': delegatedActions.equipPet(arg); break;
       case 'enter-well': delegatedActions.enterWellDungeon(); break;
       case 'order-deliver': delegatedActions.deliverOrder(arg); break;
+      case 'deliver-daily-order': delegatedActions.deliverDailyOrder(); break;
       case 'order-skip': delegatedActions.skipOrder(arg); break;
       case 'buy-seed': delegatedActions.buySeed(arg, Number(target.dataset.qty) || 1); break;
       case 'buy-recipe': delegatedActions.buyRecipe(arg); break;
@@ -798,7 +881,61 @@ function renderOrdersTab(state, now = Date.now()) {
     })
     .join('');
 
+  let dailyHtml = '';
+  const daily = state.daily;
+  if (daily?.order) {
+    const dOrd = daily.order;
+    const dMeta = getItemMeta(dOrd.itemId);
+    const dHave = state.inventory[dOrd.itemId] || 0;
+    const dCanDeliver = !daily.completed && dHave >= dOrd.qty;
+    const streak = daily.streak || 0;
+    const streakLabel = `${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'}`;
+    const bonusSeed = dOrd.bonus?.type === 'seed' ? MUSHROOMS[dOrd.bonus.id] : null;
+
+    dailyHtml = html`
+      <div class="item-card daily-order-card">
+        <div class="item-card-top">
+          <div class="item-title-row">
+            <span class="item-emoji">${iconOrEmoji(CREATURE_SPRITES[dOrd.creature.name], dOrd.creature.emoji, 28)}</span>
+            <div>
+              <div class="item-name">
+                ${iconOrEmoji('fazenda-ui-pergaminho-pedido', '📜', 16)} Correio da Manhã
+              </div>
+              <div class="item-sub">${dOrd.creature.name} • Pedido Especial (2× Ouro)</div>
+            </div>
+          </div>
+          <span class="tag tag-gold">
+            ${iconOrEmoji('ui-icone-estrela-xp', '⭐', 14)} ${streakLabel}
+          </span>
+        </div>
+        <div class="ingredients-row">
+          <span class="ing-pill ${dCanDeliver || daily.completed ? 'ok' : 'missing'}">
+            Pedido: ${iconOrEmoji(ITEM_SPRITES[dOrd.itemId] || MUSHROOM_SPRITES[dOrd.itemId], dMeta.emoji, 16)} ${dMeta.name} (${dHave}/${dOrd.qty})
+          </span>
+          <span class="ing-pill ok">
+            +${dOrd.goldReward} ${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 14)}
+          </span>
+          ${raw(
+            bonusSeed
+              ? html`<span class="ing-pill ok">${iconOrEmoji(MUSHROOM_SPRITES[bonusSeed.id] || 'ui-icone-canteiros', '🌱', 16)} +${dOrd.bonus.qty} ${bonusSeed.name}</span>`
+              : ''
+          )}
+        </div>
+        <div class="card-actions">
+          ${raw(
+            daily.completed
+              ? html`<span class="daily-done-badge">✅ Concluído hoje! Volte amanhã para continuar.</span>`
+              : html`<button class="btn btn-sm btn-gold" data-action="deliver-daily-order" ${raw(dCanDeliver ? '' : 'disabled')}>
+                  ${iconOrEmoji('fazenda-bau-tesouro', '📦', 16)} Entregar Pedido do Dia
+                </button>`
+          )}
+        </div>
+      </div>
+    `;
+  }
+
   return html`
+    ${raw(dailyHtml)}
     <div class="section-header">
       <h2 class="section-title">Pedidos das Criaturas</h2>
       <span class="tag">Concluídos: ${state.stats.ordersDone}</span>

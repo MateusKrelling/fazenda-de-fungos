@@ -11,6 +11,7 @@ import {
   isPlotReady,
   getPlotUnlockCost,
   generateOrder,
+  ensureDailyOrder,
   hasIngredients,
   consumeIngredients,
   addItem,
@@ -21,6 +22,7 @@ import {
   getCraftSlotCost
 } from './state.js';
 import {
+  SAVE_KEY,
   SAVE_INTERVAL_MS,
   UI_TICK_MS,
   PIPE_HEAL_RATIO,
@@ -37,7 +39,9 @@ import {
   updatePanelLive,
   showToast,
   showDungeonSummaryModal,
-  closeDungeonSummaryModal
+  closeDungeonSummaryModal,
+  showWelcomeBackModal,
+  closeWelcomeBackModal
 } from './ui.js';
 import { uiSpriteImg } from './assets.js';
 import { html, raw } from './utils/html.js';
@@ -57,9 +61,17 @@ const importInput = document.getElementById('input-import-save');
 
 let pendingConfirmAction = null;
 const startupNotices = [];
+let hadExistingSave = false;
+try {
+  hadExistingSave = Boolean(localStorage.getItem(SAVE_KEY));
+} catch {
+  hadExistingSave = false;
+}
 let state = loadState({
   onNotice: (msg) => startupNotices.push(msg)
 });
+const loadedLastSavedAt = state.lastSavedAt;
+ensureDailyOrder(state);
 
 const plotRects = getPlotRects();
 
@@ -299,36 +311,67 @@ function commitCraftAfterMortar(recipeId) {
   refreshUI();
 }
 
-function updateCraft(now) {
-  let changed = false;
-  const remaining = [];
+function updateCraft(now, { silent = false } = {}) {
+  let completedCount = 0;
+  let promoted = false;
 
-  for (const job of state.activeCrafts) {
-    if (now >= job.endsAt) {
-      changed = true;
+  while (true) {
+    const finished = [];
+    const remaining = [];
+
+    for (const job of state.activeCrafts) {
+      if (job.endsAt <= now) {
+        finished.push(job);
+      } else {
+        remaining.push(job);
+      }
+    }
+
+    if (finished.length === 0) break;
+
+    finished.sort((a, b) => a.endsAt - b.endsAt);
+    state.activeCrafts = remaining;
+
+    for (const job of finished) {
       const recipe = RECIPES[job.recipeId];
       if (recipe) {
         addItem(state, recipe.id, 1);
         state.stats.crafted += 1;
-        world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 14);
-        world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
-        showToast(`Preparo concluído: ${recipe.emoji} ${recipe.name}!`);
+        completedCount += 1;
+        if (!silent) {
+          world.spawnBurst(STATIONS.alchemy.x, STATIONS.alchemy.y - 10, '#58c9b9', 14);
+          world.spawnFloatingText(STATIONS.alchemy.x, STATIONS.alchemy.y - 26, `+1 ${recipe.emoji}`, '#b8fff3');
+          showToast(`Preparo concluído: ${recipe.emoji} ${recipe.name}!`);
+        }
       }
-    } else {
-      remaining.push(job);
+
+      if (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
+        const nextRecipeId = state.craftQueue.shift();
+        const nextRec = RECIPES[nextRecipeId];
+        if (nextRec) {
+          state.activeCrafts.push({
+            id: `cr_${job.endsAt}_${Math.floor(Math.random() * 10000)}`,
+            recipeId: nextRec.id,
+            startedAt: job.endsAt,
+            endsAt: job.endsAt + nextRec.craftSeconds * 1000
+          });
+          promoted = true;
+        }
+      }
     }
   }
 
-  if (changed) {
-    state.activeCrafts = remaining;
+  if (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
     promoteCraftQueue(now);
-    persistState();
-    refreshUI();
-  } else if (state.activeCrafts.length < state.craftSlots && state.craftQueue.length > 0) {
-    promoteCraftQueue(now);
-    persistState();
-    refreshUI();
+    promoted = true;
   }
+
+  if (completedCount > 0 || promoted) {
+    persistState();
+    if (!silent) refreshUI();
+  }
+
+  return completedCount;
 }
 
 function useCraftedBuff(recipeId) {
@@ -389,6 +432,60 @@ function deliverOrder(orderId) {
   refreshUI();
 }
 
+function deliverDailyOrder() {
+  const daily = state.daily;
+  if (!daily?.order || daily.completed) return;
+  const ord = daily.order;
+  if ((state.inventory[ord.itemId] || 0) < ord.qty) return;
+
+  state.inventory[ord.itemId] -= ord.qty;
+  daily.completed = true;
+  daily.streak = (daily.streak || 0) + 1;
+
+  world.enqueueTask({
+    type: 'order',
+    x: STATIONS.market.x - 10,
+    y: STATIONS.market.y + 16,
+    duration: 0.9,
+    movingLabel: 'Entregando Correio da Manhã',
+    workingLabel: 'Negociando 🪙',
+    onComplete: () => {
+      const { goldMult } = getActiveBuffMultipliers(state);
+      const rewardGold = Math.round(ord.goldReward * goldMult);
+      state.gold += rewardGold;
+      state.stats.ordersDone += 1;
+
+      let extraMsg = '';
+      if (ord.bonus?.type === 'seed' && MUSHROOMS[ord.bonus.id]) {
+        addSeed(state, ord.bonus.id, ord.bonus.qty);
+        extraMsg = ` + ${MUSHROOMS[ord.bonus.id].name}!`;
+      }
+
+      world.spawnBurst(STATIONS.market.x, STATIONS.market.y - 10, '#e8be5a', 18);
+      world.spawnFloatingText(STATIONS.market.x, STATIONS.market.y - 26, `+${rewardGold} 🪙`, '#ffe58f');
+      showToast(`Correio da Manhã entregue! +${rewardGold} ouro${extraMsg} (${daily.streak}d seguidos)`);
+      persistState();
+      refreshUI();
+    }
+  });
+
+  persistState();
+  refreshUI();
+}
+
+function harvestAndReplantAll() {
+  state.plots.forEach((p) => {
+    if (isPlotReady(p) && p.pendingAction !== 'harvest') {
+      queueHarvest(p.index);
+    }
+  });
+  state.plots.forEach((p) => {
+    if (p.unlocked && !p.mushroomId && !p.pendingAction) {
+      queuePlant(p.index, state.selectedSeed);
+    }
+  });
+}
+
 const actions = {
   onPlotClick: handlePlotClick,
   toggleAutoHarvest: () => {
@@ -410,6 +507,7 @@ const actions = {
       }
     });
   },
+  harvestAndReplantAll,
   setCraftFilter: (filter) => {
     state.craftFilter = filter;
     refreshUI();
@@ -516,6 +614,7 @@ const actions = {
     refreshUI();
   },
   deliverOrder,
+  deliverDailyOrder,
   skipOrder: (orderId) => {
     const ORDER_SKIP_COOLDOWN_MS = 30000;
     const now = Date.now();
@@ -570,10 +669,14 @@ const actions = {
 
 function refreshUI() {
   const now = Date.now();
-  renderQuickSeeds(state, (seedId) => {
-    state.selectedSeed = seedId;
-    refreshUI();
-  });
+  renderQuickSeeds(
+    state,
+    (seedId) => {
+      state.selectedSeed = seedId;
+      refreshUI();
+    },
+    harvestAndReplantAll
+  );
   renderHud(state, world, now);
   if (openMenu) {
     renderPanel(state, actions, now);
@@ -596,6 +699,11 @@ document.getElementById('btn-dungeon-summary-ok')?.addEventListener('click', clo
 document.getElementById('dungeon-summary-modal')?.addEventListener('click', (e) => {
   if (e.target === e.currentTarget) closeDungeonSummaryModal();
 });
+document.getElementById('btn-close-welcome-back')?.addEventListener('click', closeWelcomeBackModal);
+document.getElementById('btn-welcome-back-ok')?.addEventListener('click', closeWelcomeBackModal);
+document.getElementById('welcome-back-modal')?.addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeWelcomeBackModal();
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -603,6 +711,7 @@ window.addEventListener('keydown', (e) => {
     settingsModal.classList.add('hidden');
     closeConfirmDialog();
     closeDungeonSummaryModal();
+    closeWelcomeBackModal();
     if (mortarCtrl.active) mortarCtrl.close();
   }
 });
@@ -683,8 +792,11 @@ confirmOkBtn.addEventListener('click', () => {
   if (fn) fn();
 });
 
-// Tela inicial com história
+// Tela inicial com história (oculta automaticamente para saves recorrentes)
 const welcomeScreen = document.getElementById('welcome-screen');
+if (hadExistingSave) {
+  welcomeScreen?.classList.add('hidden');
+}
 document.getElementById('btn-start-game')?.addEventListener('click', () => {
   welcomeScreen?.classList.add('hidden');
 });
@@ -716,6 +828,7 @@ function handleReturnToGame() {
   if (elapsedSec >= 8) {
     world.flushPendingTasks();
   }
+  ensureDailyOrder(state, now);
   updateCraft(now);
   catchUpDungeonIfBehind(now, 0.25);
   if (state.autoHarvest && !state.dungeon.active) {
@@ -775,6 +888,7 @@ function frame(ts) {
 
 setInterval(() => {
   const now = Date.now();
+  const dailyChanged = ensureDailyOrder(state, now);
   updateCraft(now);
 
   // Mantém o Poço avançando em tempo real mesmo quando a aba está em segundo plano (rAF pausado)
@@ -792,7 +906,7 @@ setInterval(() => {
 
   renderHud(state, world, now);
   if (openMenu) {
-    const needsFullRender = updatePanelLive(state, now);
+    const needsFullRender = updatePanelLive(state, now) || dailyChanged;
     if (needsFullRender) {
       renderPanel(state, actions, now);
     }
@@ -800,6 +914,21 @@ setInterval(() => {
 }, UI_TICK_MS);
 
 setInterval(() => persistState(), SAVE_INTERVAL_MS);
+
+// Resumo "Bem-vindo de volta" ao recarregar após >= 5 min fora
+const startupNow = Date.now();
+const offlineCraftsCompleted = updateCraft(startupNow, { silent: true });
+const awaySeconds = hadExistingSave && loadedLastSavedAt ? Math.floor((startupNow - loadedLastSavedAt) / 1000) : 0;
+if (hadExistingSave && awaySeconds >= 300) {
+  const readyPlots = state.plots.filter((p) => isPlotReady(p, startupNow)).length;
+  const readyEggs = (state.incubatingEggs || []).filter((e) => startupNow >= e.endsAt).length;
+  showWelcomeBackModal({
+    awaySeconds,
+    readyPlots,
+    craftsCompleted: offlineCraftsCompleted,
+    readyEggs
+  });
+}
 
 refreshUI();
 for (const msg of startupNotices) showToast(msg);

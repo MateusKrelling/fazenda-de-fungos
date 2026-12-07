@@ -115,6 +115,7 @@
         <button class="dock-btn" data-menu="farm" id="tab-farm">
           <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-canteiros/ui-icone-canteiros.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Canteiros</span>
+          <span class="badge hidden" id="farm-badge">0</span>
         </button>
         <button class="dock-btn" data-menu="gnome" id="tab-gnome">
           <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-gnomo-heroi/fazenda-gnomo-heroi.gif" alt="" width="20" height="20" /></span>
@@ -124,6 +125,7 @@
         <button class="dock-btn" data-menu="pets" id="tab-pets">
           <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-icone-pets/ui-icone-pets.png" alt="" width="20" height="20" /></span>
           <span class="dock-label">Pets</span>
+          <span class="badge hidden" id="pets-badge">0</span>
         </button>
         <button class="dock-btn" data-menu="craft" id="tab-craft">
           <span class="dock-icon"><img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/fazenda-pilao-alquimia/fazenda-pilao-alquimia.gif" alt="" width="20" height="20" /></span>
@@ -284,6 +286,29 @@
           <button class="btn" id="btn-confirm-cancel">Cancelar</button>
           <button class="btn btn-danger" id="btn-confirm-ok">Confirmar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Bem-vindo de volta à Clareira -->
+  <div class="modal-backdrop hidden" id="welcome-back-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-back-title">
+    <div class="modal-card welcome-back-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="welcome-back-title">
+            <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-emblema-bosque/ui-emblema-bosque.gif" alt="" width="20" height="20" />
+            Bem-vindo de volta à Clareira
+          </h2>
+          <p class="muted-text" id="wb-away-time">Enquanto você esteve fora...</p>
+        </div>
+        <button class="drawer-close-btn" id="btn-close-welcome-back" aria-label="Fechar">✕</button>
+      </div>
+      <div class="welcome-back-stats" id="wb-stats"></div>
+      <div class="dungeon-summary-footer">
+        <button class="btn btn-primary" id="btn-welcome-back-ok">
+          <img class="px-icon" src="https://mateuskrelling.github.io/criador-assets-jogos/assets/ui-emblema-bosque/ui-emblema-bosque.gif" alt="" width="18" height="18" />
+          Entrar na Clareira
+        </button>
       </div>
     </div>
   </div>

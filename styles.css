@@ -1058,6 +1058,65 @@ html, body {
   border-radius: 4px;
 }
 
+/* Badges ocultos via classe .hidden */
+.badge.hidden {
+  display: none;
+}
+
+/* Botão rápido Colher & Plantar na barra de sementes */
+.seed-chip-action {
+  background: var(--accent-moss-soft);
+  border-color: var(--accent-moss);
+  color: #dff7e6;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  box-shadow: var(--shadow-btn);
+}
+
+.seed-chip-action:hover {
+  background: #255234;
+  border-color: #96e0aa;
+}
+
+.seed-chip-action:active {
+  transform: translateY(2px);
+  box-shadow: var(--shadow-btn-active);
+}
+
+/* Modal Bem-vindo de volta à Clareira */
+.welcome-back-card {
+  max-width: 440px;
+  border: 3px solid var(--border-gold);
+}
+
+.welcome-back-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+/* Correio da Manhã (Pedido Especial do Dia) */
+.daily-order-card {
+  border: 2px solid var(--border-gold);
+  background: linear-gradient(180deg, rgba(61, 49, 21, 0.55) 0%, var(--bg-card) 100%);
+  box-shadow: 0 3px 0 #070d09, inset 0 0 0 1px rgba(232, 190, 90, 0.25);
+  margin-bottom: 10px;
+}
+
+.daily-done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-moss);
+  background: var(--accent-moss-soft);
+  border: 2px solid var(--accent-moss);
+  border-radius: 3px;
+  padding: 4px 10px;
+}
+
 @media (max-width: 720px) {
   .hud-top {
     top: 8px;

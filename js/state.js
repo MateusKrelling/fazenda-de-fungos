@@ -126,6 +126,12 @@ export function createInitialState(rng = Math.random) {
       ordersDone: 0,
       dungeonWins: 0
     },
+    daily: {
+      date: null,
+      streak: 0,
+      order: null,
+      completed: false
+    },
     lastSavedAt: now
   };
 
@@ -374,6 +380,24 @@ export function migrateAndSanitizeState(parsed, options = {}) {
       ordersDone: Math.floor(toNonNegNumber(rawGameStats.ordersDone, 0)),
       dungeonWins: Math.floor(toNonNegNumber(rawGameStats.dungeonWins, 0))
     },
+    daily: (() => {
+      const rawDaily = data.daily && typeof data.daily === 'object' ? data.daily : {};
+      const validOrder =
+        rawDaily.order &&
+        typeof rawDaily.order === 'object' &&
+        typeof rawDaily.order.itemId === 'string' &&
+        Number.isFinite(Number(rawDaily.order.qty)) &&
+        rawDaily.order.creature &&
+        typeof rawDaily.order.creature === 'object'
+          ? rawDaily.order
+          : null;
+      return {
+        date: typeof rawDaily.date === 'string' ? rawDaily.date : null,
+        streak: Math.floor(toNonNegNumber(rawDaily.streak, 0)),
+        order: validOrder,
+        completed: Boolean(rawDaily.completed)
+      };
+    })(),
     lastSavedAt: Number.isFinite(Number(data.lastSavedAt)) ? Number(data.lastSavedAt) : Date.now()
   };
 
@@ -550,6 +574,45 @@ export function generateOrder(state, rng = Math.random) {
     goldReward,
     bonus
   };
+}
+
+export function getLocalDateKey(now = Date.now()) {
+  const d = new Date(now);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function ensureDailyOrder(state, now = Date.now(), rng = Math.random) {
+  const today = getLocalDateKey(now);
+  if (!state.daily || typeof state.daily !== 'object') {
+    state.daily = { date: null, streak: 0, order: null, completed: false };
+  }
+  if (state.daily.date === today && state.daily.order) {
+    return false;
+  }
+
+  const yesterday = getLocalDateKey(now - 86400000);
+  const keepStreak = state.daily.date === yesterday && state.daily.completed;
+  const nextStreak = keepStreak ? Math.floor(toNonNegNumber(state.daily.streak, 0)) : 0;
+
+  const baseOrder = generateOrder(state, rng);
+  const rareSeedId = rng() < 0.5 ? 'lunar' : 'rubro';
+  const dailyOrder = {
+    ...baseOrder,
+    id: `daily_${today}`,
+    goldReward: Math.round(baseOrder.goldReward * 2),
+    bonus: { type: 'seed', id: rareSeedId, qty: 1 }
+  };
+
+  state.daily = {
+    date: today,
+    streak: nextStreak,
+    order: dailyOrder,
+    completed: false
+  };
+  return true;
 }
 
 export function hasIngredients(state, ingredients) {
