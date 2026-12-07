@@ -691,33 +691,58 @@ document.getElementById('btn-start-game')?.addEventListener('click', () => {
 
 // Salva ao ocultar aba e recupera progresso em segundo plano ao voltar
 let hiddenAt = null;
+let lastDungeonTickAt = Date.now();
+
+function catchUpDungeonIfBehind(now, thresholdSec = 0.6) {
+  if (!state.dungeon.active) {
+    lastDungeonTickAt = now;
+    return false;
+  }
+  const elapsedSec = (now - lastDungeonTickAt) / 1000;
+  if (elapsedSec >= thresholdSec) {
+    lastDungeonTickAt = now;
+    dungeonCtrl.catchUpOffline(elapsedSec, now);
+    return true;
+  }
+  return false;
+}
+
+function handleReturnToGame() {
+  const now = Date.now();
+  const elapsedSec = hiddenAt ? (now - hiddenAt) / 1000 : 0;
+  hiddenAt = null;
+
+  // Conclui tarefas pendentes do gnomo apenas se o jogador ficou fora tempo suficiente (>= 8s)
+  if (elapsedSec >= 8) {
+    world.flushPendingTasks();
+  }
+  updateCraft(now);
+  catchUpDungeonIfBehind(now, 0.25);
+  if (state.autoHarvest && !state.dungeon.active) {
+    for (const p of state.plots) {
+      if (isPlotReady(p, now) && p.pendingAction !== 'harvest') {
+        queueHarvest(p.index);
+      }
+    }
+    if (elapsedSec >= 8) {
+      world.flushPendingTasks();
+    }
+  }
+  persistState();
+  refreshUI();
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     hiddenAt = Date.now();
     persistState();
   } else if (document.visibilityState === 'visible') {
-    const now = Date.now();
-    const elapsedSec = hiddenAt ? (now - hiddenAt) / 1000 : 0;
-    hiddenAt = null;
-
-    // Conclui tarefas pendentes do gnomo apenas se o jogador ficou fora tempo suficiente (>= 8s)
-    if (elapsedSec >= 8) {
-      world.flushPendingTasks();
-    }
-    updateCraft(now);
-    if (elapsedSec > 0.5) {
-      dungeonCtrl.catchUpOffline(elapsedSec, now);
-    }
-    if (state.autoHarvest && !state.dungeon.active) {
-      for (const p of state.plots) {
-        if (isPlotReady(p, now) && p.pendingAction !== 'harvest') {
-          queueHarvest(p.index);
-        }
-      }
-      if (elapsedSec >= 8) {
-        world.flushPendingTasks();
-      }
-    }
+    handleReturnToGame();
+  }
+});
+window.addEventListener('focus', () => {
+  const now = Date.now();
+  if (catchUpDungeonIfBehind(now, 0.4)) {
     persistState();
     refreshUI();
   }
@@ -738,7 +763,10 @@ function frame(ts) {
 
   world.update(dt, now);
   world.render(now);
-  dungeonCtrl.update(dt, now);
+  if (!catchUpDungeonIfBehind(now, 0.6)) {
+    dungeonCtrl.update(dt, now);
+    lastDungeonTickAt = now;
+  }
   dungeonCtrl.render(now);
   mortarCtrl.update(dt);
   mortarCtrl.render();
@@ -748,6 +776,11 @@ function frame(ts) {
 setInterval(() => {
   const now = Date.now();
   updateCraft(now);
+
+  // Mantém o Poço avançando em tempo real mesmo quando a aba está em segundo plano (rAF pausado)
+  if (catchUpDungeonIfBehind(now, 0.85)) {
+    persistState();
+  }
 
   if (state.autoHarvest && !state.dungeon.active) {
     for (const p of state.plots) {

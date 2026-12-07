@@ -212,7 +212,7 @@ export class DungeonController {
 
   catchUpOffline(elapsedSec, now = Date.now()) {
     if (!this.state.dungeon.active || elapsedSec <= 0.1) return;
-    const capped = Math.min(elapsedSec, 600);
+    const capped = Math.min(elapsedSec, 3600);
     const step = 0.25;
     let remaining = capped;
     while (remaining > 0 && this.state.dungeon.active) {
