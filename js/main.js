@@ -35,7 +35,9 @@ import {
   renderQuickSeeds,
   renderPanel,
   updatePanelLive,
-  showToast
+  showToast,
+  showDungeonSummaryModal,
+  closeDungeonSummaryModal
 } from './ui.js';
 import { uiSpriteImg } from './assets.js';
 import { html, raw } from './utils/html.js';
@@ -112,7 +114,8 @@ const world = new ForestWorld(canvas, state, {
 
 const dungeonCtrl = new DungeonController(state, {
   onNotify: (msg) => showToast(msg),
-  onRefresh: () => refreshUI()
+  onRefresh: () => refreshUI(),
+  onSummary: (summary) => showDungeonSummaryModal(summary)
 });
 
 const mortarCtrl = new MortarController((recipeId) => {
@@ -588,12 +591,18 @@ document.getElementById('btn-focus-gnome').addEventListener('click', () => world
 document.getElementById('btn-zoom-in').addEventListener('click', () => world.adjustZoom(0.15));
 document.getElementById('btn-zoom-out').addEventListener('click', () => world.adjustZoom(-0.15));
 document.getElementById('btn-rescue-bucket').addEventListener('click', () => dungeonCtrl.rescueWithBucket());
+document.getElementById('btn-close-dungeon-summary')?.addEventListener('click', closeDungeonSummaryModal);
+document.getElementById('btn-dungeon-summary-ok')?.addEventListener('click', closeDungeonSummaryModal);
+document.getElementById('dungeon-summary-modal')?.addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeDungeonSummaryModal();
+});
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     setOpenMenu(null);
     settingsModal.classList.add('hidden');
     closeConfirmDialog();
+    closeDungeonSummaryModal();
     if (mortarCtrl.active) mortarCtrl.close();
   }
 });

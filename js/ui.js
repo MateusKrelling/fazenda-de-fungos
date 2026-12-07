@@ -55,6 +55,100 @@ export function showToast(message) {
   }, 3400);
 }
 
+export function closeDungeonSummaryModal() {
+  const modal = document.getElementById('dungeon-summary-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+export function showDungeonSummaryModal(summary) {
+  const modal = document.getElementById('dungeon-summary-modal');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('dungeon-summary-title');
+  const subtitleEl = document.getElementById('dungeon-summary-subtitle');
+  const statsEl = document.getElementById('dungeon-summary-stats');
+  const chipsEl = document.getElementById('dungeon-summary-chips');
+
+  const isRescue = !summary.died;
+  const headerSprite = isRescue ? 'balde-resgate-poco' : 'ui-icone-poco';
+
+  if (titleEl) {
+    titleEl.innerHTML = html`${iconOrEmoji(headerSprite, isRescue ? '🪣' : '💀', 22)} Resumo da Expedição`;
+  }
+
+  if (subtitleEl) {
+    subtitleEl.textContent = isRescue
+      ? `Resgatado no Andar ${summary.floor} • Manteve 100% do saque`
+      : `Derrotado no Andar ${summary.floor} • Manteve 80% do saque`;
+    subtitleEl.classList.toggle('summary-subtitle-rescue', isRescue);
+    subtitleEl.classList.toggle('summary-subtitle-defeat', !isRescue);
+  }
+
+  if (statsEl) {
+    statsEl.innerHTML = html`
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('escada-masmorra', '🪜', 16)} Andar alcançado</span>
+        <strong class="summary-stat-val">Andar ${summary.floor}</strong>
+      </div>
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('fazenda-inimigo-aranha', '🕷️', 16)} Monstros derrotados</span>
+        <strong class="summary-stat-val">${summary.monstersKilled || 0}</strong>
+      </div>
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('fazenda-chefe-esporo-corrompido', '👑', 16)} Chefões derrotados</span>
+        <strong class="summary-stat-val">${summary.bossesDefeated || 0}</strong>
+      </div>
+      <div class="summary-stat-box">
+        <span class="summary-stat-label">${iconOrEmoji('fazenda-bau-tesouro', '🧰', 16)} Baús abertos</span>
+        <strong class="summary-stat-val">${summary.chestsOpened || 0}</strong>
+      </div>
+    `;
+  }
+
+  if (chipsEl) {
+    const chips = [
+      html`<span class="summary-chip summary-chip-gold">${iconOrEmoji('fazenda-ui-moeda-ouro', '🪙', 16)} +${summary.finalGold || 0} Ouro</span>`,
+      html`<span class="summary-chip summary-chip-xp">${iconOrEmoji('ui-icone-estrela-xp', '⭐', 16)} +${summary.lootXp || 0} XP</span>`
+    ];
+
+    for (const [seedId, qty] of Object.entries(summary.keptSeeds || {})) {
+      if (qty <= 0) continue;
+      const m = MUSHROOMS[seedId];
+      const sprite = MUSHROOM_SPRITES[seedId] || 'ui-icone-canteiros';
+      chips.push(
+        html`<span class="summary-chip">${iconOrEmoji(sprite, m?.emoji || '🌱', 16)} +${qty} ${m?.name || seedId}</span>`
+      );
+    }
+
+    for (const [itemId, qty] of Object.entries(summary.keptItems || {})) {
+      if (qty <= 0) continue;
+      const meta = getItemMeta(itemId);
+      const sprite = ITEM_SPRITES[itemId] || 'fazenda-bau-tesouro';
+      chips.push(
+        html`<span class="summary-chip">${iconOrEmoji(sprite, meta.emoji, 16)} +${qty} ${meta.name}</span>`
+      );
+    }
+
+    for (const egg of summary.eggsFound || []) {
+      chips.push(
+        html`<span class="summary-chip summary-chip-legendary">${iconOrEmoji('ovo-pet-misterioso', '🥚', 16)} Ovo Rank ${egg.rank}</span>`
+      );
+    }
+
+    for (const recipeId of summary.recipesFound || []) {
+      const rec = RECIPES[recipeId];
+      if (!rec) continue;
+      chips.push(
+        html`<span class="summary-chip summary-chip-legendary">${iconOrEmoji('pergaminho-receita', '📜', 16)} Receita: ${rec.name}</span>`
+      );
+    }
+
+    chipsEl.innerHTML = chips.join('');
+  }
+
+  modal.classList.remove('hidden');
+}
+
 const ORDER_SKIP_COOLDOWN_MS = 30000;
 
 export function renderHud(state, world, now) {

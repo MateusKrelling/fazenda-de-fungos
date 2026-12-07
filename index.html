@@ -192,6 +192,36 @@
       </div>
 
       <div class="dungeon-log" id="dv-log"></div>
+
+      <!-- Janelinha de Baú (5s, não bloqueia o combate) -->
+      <div class="dv-chest-popup hidden" id="dv-chest-popup" role="status" aria-live="polite" title="Clique para fechar">
+        <div class="dv-chest-popup-header" id="dv-chest-popup-title"></div>
+        <div class="dv-chest-popup-items" id="dv-chest-popup-items"></div>
+        <div class="dv-chest-popup-timer">
+          <div class="dv-chest-popup-timer-bar" id="dv-chest-popup-timer-bar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Resumo da Expedição no Poço -->
+  <div class="modal-backdrop hidden" id="dungeon-summary-modal" role="dialog" aria-modal="true" aria-labelledby="dungeon-summary-title">
+    <div class="modal-card dungeon-summary-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="dungeon-summary-title">Resumo da Expedição</h2>
+          <p class="muted-text" id="dungeon-summary-subtitle"></p>
+        </div>
+        <button class="drawer-close-btn" id="btn-close-dungeon-summary" aria-label="Fechar">✕</button>
+      </div>
+      <div class="dungeon-summary-stats" id="dungeon-summary-stats"></div>
+      <div class="dungeon-summary-rewards">
+        <div class="dungeon-summary-section-title">Itens &amp; Recompensas</div>
+        <div class="dungeon-summary-chips" id="dungeon-summary-chips"></div>
+      </div>
+      <div class="dungeon-summary-footer">
+        <button class="btn btn-primary" id="btn-dungeon-summary-ok">Fechar</button>
+      </div>
     </div>
   </div>
 

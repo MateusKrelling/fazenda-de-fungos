@@ -734,6 +734,7 @@ html, body {
 
 /* Live Dungeon Well Viewer */
 .dungeon-modal-card {
+  position: relative;
   width: min(720px, calc(100vw - 24px));
   max-height: 92dvh;
   overflow-y: auto;
@@ -771,6 +772,193 @@ html, body {
   flex-direction: column;
   gap: 6px;
   font-size: 0.82rem;
+}
+
+/* Janelinha de Baú (5s, sobre o viewer sem bloquear o combate) */
+.dv-chest-popup {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  background: rgba(16, 26, 20, 0.96);
+  border: 3px solid var(--border-gold);
+  border-radius: 4px;
+  padding: 10px 12px 0;
+  box-shadow: 0 6px 0 #050a07, 0 0 18px rgba(224, 179, 84, 0.25);
+  z-index: 12;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dv-chest-popup.hidden {
+  display: none;
+}
+
+.dv-chest-popup-header {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  color: #f8e3a3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-shadow: 0 2px 0 #070d09;
+}
+
+.dv-chest-popup-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.chest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-wood);
+  color: var(--text-main);
+}
+
+.chest-chip-gold {
+  background: var(--accent-gold-soft);
+  border-color: var(--border-gold);
+  color: #fce8b6;
+}
+
+.chest-chip-legendary {
+  background: rgba(145, 92, 224, 0.22);
+  border-color: #c59bff;
+  color: #f4e6ff;
+}
+
+.dv-chest-popup-timer {
+  margin: 0 -12px;
+  height: 5px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.dv-chest-popup-timer-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #e0b354, #f7df8c);
+  transform-origin: left center;
+}
+
+@keyframes chestPopupCountdown {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+/* Modal de Resumo da Run do Poço */
+.dungeon-summary-card {
+  max-width: 480px;
+}
+
+.summary-subtitle-rescue {
+  color: #8ee5a5;
+}
+
+.summary-subtitle-defeat {
+  color: #f2a1a1;
+}
+
+.dungeon-summary-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.summary-stat-box {
+  background: var(--bg-card);
+  border: 2px solid var(--border-wood);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.summary-stat-val {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: #f8efc8;
+}
+
+.dungeon-summary-rewards {
+  background: rgba(12, 20, 15, 0.65);
+  border: 2px solid var(--border-wood);
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dungeon-summary-section-title {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  color: var(--accent-gold);
+  letter-spacing: 0.02em;
+}
+
+.dungeon-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-wood);
+  color: var(--text-main);
+}
+
+.summary-chip-gold {
+  background: var(--accent-gold-soft);
+  border-color: var(--border-gold);
+  color: #fce8b6;
+}
+
+.summary-chip-xp {
+  background: var(--accent-moss-soft);
+  border-color: var(--accent-moss);
+  color: #d7fbe1;
+}
+
+.summary-chip-legendary {
+  background: rgba(145, 92, 224, 0.22);
+  border-color: #c59bff;
+  color: #f4e6ff;
+}
+
+.dungeon-summary-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 
 /* Welcome Intro Screen */

@@ -1,6 +1,6 @@
 import { DUNGEON_ENEMIES, MUSHROOMS, RECIPES, getItemMeta, rollPetEgg } from './data.js';
 import { getGnomeDerivedStats, grantGnomeXp, settleExpedition, saveState } from './state.js';
-import { drawSprite, ENEMY_SPRITES, uiSpriteImg } from './assets.js';
+import { drawSprite, ENEMY_SPRITES, ITEM_SPRITES, MUSHROOM_SPRITES, uiSpriteImg } from './assets.js';
 import { html, raw } from './utils/html.js';
 import {
   DEATH_LOOT_KEEP_RATIO,
@@ -53,6 +53,12 @@ export class DungeonController {
     this.turnTimer = 0;
     this.descentAnim = 0;
     this.rescueAnim = 0;
+
+    this.chestPopup = document.getElementById('dv-chest-popup');
+    this.chestPopupTimer = null;
+    if (this.chestPopup) {
+      this.chestPopup.addEventListener('click', () => this._hideChestPopup());
+    }
   }
 
   enter() {
@@ -70,12 +76,18 @@ export class DungeonController {
     d.lootXp = 0;
     d.lootItems = {};
     d.lootSeeds = {};
+    d.monstersKilled = 0;
+    d.bossesDefeated = 0;
+    d.chestsOpened = 0;
+    d.eggsFound = [];
+    d.recipesFound = [];
     d.log = ['Você desceu ao Andar 1 do Poço! Explorando a câmara com seu cachimbo...'];
 
     this.projectiles = [];
     this.floats = [];
     this.turnTimer = 0.4;
     this.rescueAnim = 0;
+    this._hideChestPopup();
 
     this._setupFloor(1);
     this.viewer.classList.remove('hidden');
@@ -169,19 +181,13 @@ export class DungeonController {
   }
 
   _finishExpedition(died) {
+    this._hideChestPopup();
     const keepRatio = died ? DEATH_LOOT_KEEP_RATIO : RESCUE_LOOT_KEEP_RATIO;
     const settled = settleExpedition(this.state, keepRatio);
 
     if (died) {
       const { hpMax } = getGnomeDerivedStats(this.state);
       this.state.gnomeHp = Math.max(1, Math.round(hpMax * DEATH_HP_RECOVERY_RATIO));
-      this.callbacks.onNotify(
-        `💀 Você caiu no Andar ${settled.floor}! Voltou perdendo 20% do loot (+${settled.finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
-      );
-    } else {
-      this.callbacks.onNotify(
-        `🪣 Resgatado no balde no Andar ${settled.floor}! Manteve 100% do loot (+${settled.finalGold} 🪙 e ${settled.lootXp} XP)!`
-      );
     }
 
     this.enemies = [];
@@ -190,6 +196,18 @@ export class DungeonController {
     this.viewer.classList.add('hidden');
     saveState(this.state);
     this.callbacks.onRefresh();
+
+    if (typeof this.callbacks.onSummary === 'function') {
+      this.callbacks.onSummary({ ...settled, died });
+    } else if (died) {
+      this.callbacks.onNotify(
+        `💀 Você caiu no Andar ${settled.floor}! Voltou perdendo 20% do loot (+${settled.finalGold} 🪙). Fume seu cachimbo para recuperar vida!`
+      );
+    } else {
+      this.callbacks.onNotify(
+        `🪣 Resgatado no balde no Andar ${settled.floor}! Manteve 100% do loot (+${settled.finalGold} 🪙 e ${settled.lootXp} XP)!`
+      );
+    }
   }
 
   catchUpOffline(elapsedSec, now = Date.now()) {
@@ -314,10 +332,69 @@ export class DungeonController {
     }
   }
 
+  _hideChestPopup() {
+    if (this.chestPopupTimer) {
+      window.clearTimeout(this.chestPopupTimer);
+      this.chestPopupTimer = null;
+    }
+    if (this.chestPopup) {
+      this.chestPopup.classList.add('hidden');
+    }
+  }
+
+  _showChestPopup({ floor, goldWon, seedId, seedQty, itemId, recipe }) {
+    if (!this.chestPopup) return;
+    if (this.chestPopupTimer) {
+      window.clearTimeout(this.chestPopupTimer);
+      this.chestPopupTimer = null;
+    }
+
+    const titleEl = document.getElementById('dv-chest-popup-title');
+    const itemsEl = document.getElementById('dv-chest-popup-items');
+    const barEl = document.getElementById('dv-chest-popup-timer-bar');
+
+    if (titleEl) {
+      titleEl.innerHTML = html`${raw(uiSpriteImg('fazenda-bau-tesouro', 20))} Baú do Andar ${floor}!`;
+    }
+
+    if (itemsEl) {
+      const seedMeta = MUSHROOMS[seedId];
+      const itemMeta = getItemMeta(itemId);
+      const seedSprite = MUSHROOM_SPRITES[seedId] || 'ui-icone-canteiros';
+      const itemSprite = ITEM_SPRITES[itemId] || 'fazenda-bau-tesouro';
+
+      const chips = [
+        html`<span class="chest-chip chest-chip-gold">${raw(uiSpriteImg('fazenda-ui-moeda-ouro', 16))} +${goldWon} Ouro</span>`,
+        html`<span class="chest-chip">${raw(uiSpriteImg(seedSprite, 16))} +${seedQty} ${seedMeta.name}</span>`,
+        html`<span class="chest-chip">${raw(uiSpriteImg(itemSprite, 16))} +1 ${itemMeta.name}</span>`
+      ];
+
+      if (recipe) {
+        chips.push(
+          html`<span class="chest-chip chest-chip-legendary">${raw(uiSpriteImg('pergaminho-receita', 16))} Receita: ${recipe.name}</span>`
+        );
+      }
+
+      itemsEl.innerHTML = chips.join('');
+    }
+
+    if (barEl) {
+      barEl.style.animation = 'none';
+      void barEl.offsetWidth;
+      barEl.style.animation = 'chestPopupCountdown 5s linear forwards';
+    }
+
+    this.chestPopup.classList.remove('hidden');
+    this.chestPopupTimer = setTimeout(() => {
+      this._hideChestPopup();
+    }, 5000);
+  }
+
   _openFloorChest() {
     if (!this.chest || this.chest.opened) return;
     this.chest.opened = true;
     const d = this.state.dungeon;
+    d.chestsOpened = (d.chestsOpened || 0) + 1;
 
     const baseGold = CHEST_GOLD_MIN + Math.floor(this.rng() * (CHEST_GOLD_MAX - CHEST_GOLD_MIN + 1));
     const goldWon = Math.round(baseGold * (1 + (d.floor - 1) * 0.15));
@@ -333,15 +410,27 @@ export class DungeonController {
     this.floats.push({ x: this.chest.x, y: this.chest.y - 42, text: `+${seedQty} 🌱`, color: '#7be097', life: 1.2 });
 
     let recipeMsg = '';
+    let foundRecipe = null;
     const lockedLegendaries = Object.values(RECIPES).filter(
       (r) => r.unlockType === 'chest' && !(this.state.unlockedRecipes || []).includes(r.id)
     );
     if (lockedLegendaries.length > 0 && this.rng() < CHEST_LEGENDARY_RECIPE_CHANCE) {
-      const found = lockedLegendaries[Math.floor(this.rng() * lockedLegendaries.length)];
-      this.state.unlockedRecipes.push(found.id);
-      recipeMsg = ` • 📜 Receita Lendária: ${found.name}!`;
-      this.floats.push({ x: this.chest.x, y: this.chest.y - 60, text: `📜 ${found.name}!`, color: '#f5d76e', life: 1.5 });
+      foundRecipe = lockedLegendaries[Math.floor(this.rng() * lockedLegendaries.length)];
+      this.state.unlockedRecipes.push(foundRecipe.id);
+      d.recipesFound = Array.isArray(d.recipesFound) ? d.recipesFound : [];
+      d.recipesFound.push(foundRecipe.id);
+      recipeMsg = ` • 📜 Receita Lendária: ${foundRecipe.name}!`;
+      this.floats.push({ x: this.chest.x, y: this.chest.y - 60, text: `📜 ${foundRecipe.name}!`, color: '#f5d76e', life: 1.5 });
     }
+
+    this._showChestPopup({
+      floor: d.floor,
+      goldWon,
+      seedId,
+      seedQty,
+      itemId,
+      recipe: foundRecipe
+    });
 
     d.log.push(
       `🧰 Baú do Andar ${d.floor}: +${goldWon} 🪙, +${seedQty} 🌱 ${MUSHROOMS[seedId].name} e +1 ${getItemMeta(itemId).emoji}${recipeMsg}`
@@ -440,6 +529,11 @@ export class DungeonController {
     this.enemies = this.enemies.filter((e) => e.id !== enemy.id);
     this.targetEnemy = null;
     this.state.stats.dungeonWins += 1;
+    if (enemy.isBoss) {
+      d.bossesDefeated = (d.bossesDefeated || 0) + 1;
+    } else {
+      d.monstersKilled = (d.monstersKilled || 0) + 1;
+    }
 
     d.lootXp += enemy.xp;
     const leveled = grantGnomeXp(this.state, enemy.xp);
@@ -451,6 +545,8 @@ export class DungeonController {
         this.state.firstPetEggDropped = true;
         const egg = rollPetEgg(this.rng);
         this.state.petEggs.push(egg);
+        d.eggsFound = Array.isArray(d.eggsFound) ? d.eggsFound : [];
+        d.eggsFound.push({ rank: egg.rank, speciesName: egg.speciesName, emoji: egg.emoji });
         extra += ` +1 🥚 Ovo Rank ${egg.rank}!`;
         d.log.push(`🥚 O Chefe do Andar ${d.floor} dropou um Ovo de Pet Rank ${egg.rank}!`);
       }

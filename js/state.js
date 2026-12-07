@@ -113,6 +113,11 @@ export function createInitialState(rng = Math.random) {
       lootXp: 0,
       lootItems: {},
       lootSeeds: {},
+      monstersKilled: 0,
+      bossesDefeated: 0,
+      chestsOpened: 0,
+      eggsFound: [],
+      recipesFound: [],
       log: ['O poço antigo aguarda uma descida.']
     },
     stats: {
@@ -193,6 +198,11 @@ export function settleExpedition(state, keepRatio = DEATH_LOOT_KEEP_RATIO) {
 
   const floor = toPosInt(d.floor, 1);
   const lootXp = toNonNegNumber(d.lootXp, 0);
+  const monstersKilled = Math.floor(toNonNegNumber(d.monstersKilled, 0));
+  const bossesDefeated = Math.floor(toNonNegNumber(d.bossesDefeated, 0));
+  const chestsOpened = Math.floor(toNonNegNumber(d.chestsOpened, 0));
+  const eggsFound = Array.isArray(d.eggsFound) ? [...d.eggsFound] : [];
+  const recipesFound = Array.isArray(d.recipesFound) ? [...d.recipesFound] : [];
 
   d.active = false;
   d.enemy = null;
@@ -200,8 +210,24 @@ export function settleExpedition(state, keepRatio = DEATH_LOOT_KEEP_RATIO) {
   d.lootXp = 0;
   d.lootItems = {};
   d.lootSeeds = {};
+  d.monstersKilled = 0;
+  d.bossesDefeated = 0;
+  d.chestsOpened = 0;
+  d.eggsFound = [];
+  d.recipesFound = [];
 
-  return { floor, finalGold, lootXp, keptItems, keptSeeds };
+  return {
+    floor,
+    finalGold,
+    lootXp,
+    keptItems,
+    keptSeeds,
+    monstersKilled,
+    bossesDefeated,
+    chestsOpened,
+    eggsFound,
+    recipesFound
+  };
 }
 
 export function migrateAndSanitizeState(parsed, options = {}) {
@@ -294,6 +320,13 @@ export function migrateAndSanitizeState(parsed, options = {}) {
     lootXp: toNonNegNumber(rawDungeon.lootXp, 0),
     lootItems: rawDungeon.lootItems && typeof rawDungeon.lootItems === 'object' ? { ...rawDungeon.lootItems } : {},
     lootSeeds: rawDungeon.lootSeeds && typeof rawDungeon.lootSeeds === 'object' ? { ...rawDungeon.lootSeeds } : {},
+    monstersKilled: Math.floor(toNonNegNumber(rawDungeon.monstersKilled, 0)),
+    bossesDefeated: Math.floor(toNonNegNumber(rawDungeon.bossesDefeated, 0)),
+    chestsOpened: Math.floor(toNonNegNumber(rawDungeon.chestsOpened, 0)),
+    eggsFound: Array.isArray(rawDungeon.eggsFound) ? rawDungeon.eggsFound.filter((e) => e && typeof e === 'object') : [],
+    recipesFound: Array.isArray(rawDungeon.recipesFound)
+      ? rawDungeon.recipesFound.filter((id) => typeof id === 'string' && RECIPES[id])
+      : [],
     log: Array.isArray(rawDungeon.log) ? rawDungeon.log.filter((l) => typeof l === 'string') : ['O poço antigo aguarda uma descida.']
   };
 
