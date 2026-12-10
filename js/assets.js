@@ -11,6 +11,7 @@ const STATIC_48_32 = { w: 48, h: 32, frames: 1, fps: 1, animated: false };
 export const SPRITE_META = {
   // Personagens
   'fazenda-gnomo-heroi': ANIM_16_32,
+  'gnomo-heroi-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'fazenda-npc-bramble': ANIM_16_32,
   'fazenda-npc-lumi': ANIM_16_32,
   'fazenda-npc-pipoca': ANIM_16_32,
