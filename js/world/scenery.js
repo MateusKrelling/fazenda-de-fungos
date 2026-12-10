@@ -885,6 +885,26 @@ export function drawGnomeCharacter(ctx, x, y, facing, walkPhase, hatColor, tunic
   ctx.restore();
 }
 
+export function drawSingleTree(ctx, t, index, now = 0) {
+  if (t.kind === 'bush') {
+    const bushSize = Math.round(t.r * 2.1);
+    if (drawSprite(ctx, 'arbusto-esporos', t.x, t.y - 6, bushSize, bushSize, now)) {
+      return;
+    }
+    ctx.fillStyle = '#1b3b24';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  const spriteId = TREE_SPRITES[(t.variant ?? index) % TREE_SPRITES.length];
+  const size = Math.round(t.r * 2.25);
+  if (drawSprite(ctx, spriteId, t.x, t.y - 12, size, size, now)) {
+    return;
+  }
+}
+
 export function drawTrees(ctx, trees, now = 0, viewBounds = null) {
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
@@ -897,23 +917,11 @@ export function drawTrees(ctx, trees, now = 0, viewBounds = null) {
     ) {
       continue;
     }
-    if (t.kind === 'bush') {
-      const bushSize = Math.round(t.r * 2.1);
-      if (drawSprite(ctx, 'arbusto-esporos', t.x, t.y - 6, bushSize, bushSize, now)) {
-        continue;
-      }
-      ctx.fillStyle = '#1b3b24';
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, t.r * 0.75, 0, Math.PI * 2);
-      ctx.fill();
-      continue;
-    }
-
+    drawSingleTree(ctx, t, i, now);
+    if (t.kind === 'bush') continue;
     const spriteId = TREE_SPRITES[(t.variant ?? i) % TREE_SPRITES.length];
     const size = Math.round(t.r * 2.25);
-    if (drawSprite(ctx, spriteId, t.x, t.y - 12, size, size, now)) {
-      continue;
-    }
+    if (drawSprite(ctx, spriteId, t.x, t.y - 12, size, size, now)) continue;
 
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.beginPath();

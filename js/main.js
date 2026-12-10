@@ -119,9 +119,18 @@ function closeConfirmDialog() {
   confirmModal.classList.add('hidden');
 }
 
+const toggleControlBtn = document.getElementById('btn-toggle-control');
+
+function updateControlButton(isManual) {
+  if (!toggleControlBtn) return;
+  toggleControlBtn.textContent = isManual ? '🚶 Manual' : '🤖 Auto';
+  toggleControlBtn.classList.toggle('active', isManual);
+}
+
 const world = new ForestWorld(canvas, state, {
   onPlotClick: (index) => handlePlotClick(index),
-  onOpenMenu: (menu) => setOpenMenu(menu)
+  onOpenMenu: (menu) => setOpenMenu(menu),
+  onControlModeChange: (isManual) => updateControlButton(isManual)
 });
 
 const dungeonCtrl = new DungeonController(state, {
@@ -712,6 +721,9 @@ document.querySelectorAll('.dock-btn').forEach((btn) => {
   btn.addEventListener('click', () => toggleMenu(btn.dataset.menu));
 });
 document.getElementById('btn-close-drawer').addEventListener('click', () => setOpenMenu(null));
+toggleControlBtn?.addEventListener('click', () => {
+  world.setManualMode(!world.manualMode);
+});
 document.getElementById('btn-focus-gnome').addEventListener('click', () => world.focusOnGnome());
 document.getElementById('btn-zoom-in').addEventListener('click', () => world.adjustZoom(0.15));
 document.getElementById('btn-zoom-out').addEventListener('click', () => world.adjustZoom(-0.15));

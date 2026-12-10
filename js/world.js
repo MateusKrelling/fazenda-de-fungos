@@ -14,7 +14,7 @@ import {
   drawDungeonWell,
   drawPlayerPlots,
   drawGnomeCharacter,
-  drawTrees,
+  drawSingleTree,
   drawParticlesAndTexts,
   drawFireflies
 } from './world/scenery.js';
@@ -69,6 +69,8 @@ export class ForestWorld {
 
     this.cam = new WorldCamera(WORLD_W, WORLD_H, { x: 840, y: 820, zoom: 0.92 });
     this.drag = { active: false, moved: false, startX: 0, startY: 0, camStartX: 0, camStartY: 0 };
+    this.manualMode = false;
+    this.keys = new Set();
 
     this.gnome = {
       x: 500,
@@ -228,8 +230,82 @@ export class ForestWorld {
     this.cam.adjustZoom(delta);
   }
 
+  setManualMode(enabled) {
+    this.manualMode = Boolean(enabled);
+    if (!this.manualMode) {
+      this.keys.clear();
+    }
+    this.callbacks?.onControlModeChange?.(this.manualMode);
+  }
+
+  _interactNearest() {
+    if (this.gnome.inWell) return;
+
+    let nearestPlot = null;
+    let nearestDist = 78;
+    for (const r of this.plotRects) {
+      const d = Math.hypot(this.gnome.x - r.cx, this.gnome.y - r.cy);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestPlot = r;
+      }
+    }
+    if (nearestPlot) {
+      this.callbacks.onPlotClick(nearestPlot.index);
+      return;
+    }
+
+    if (Math.hypot(this.gnome.x - STATIONS.well.x, this.gnome.y - STATIONS.well.y) < 95) {
+      this.callbacks.onOpenMenu('dungeon');
+      return;
+    }
+    if (Math.hypot(this.gnome.x - STATIONS.alchemy.x, this.gnome.y - STATIONS.alchemy.y) < 95) {
+      this.callbacks.onOpenMenu('craft');
+      return;
+    }
+    if (Math.hypot(this.gnome.x - STATIONS.market.x, this.gnome.y - STATIONS.market.y) < 95) {
+      this.callbacks.onOpenMenu('orders');
+    }
+  }
+
   _bindEvents() {
     window.addEventListener('resize', () => this._resize());
+
+    window.addEventListener('keydown', (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (
+        e.code === 'KeyW' ||
+        e.code === 'KeyA' ||
+        e.code === 'KeyS' ||
+        e.code === 'KeyD' ||
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight'
+      ) {
+        this.keys.add(e.code);
+        if (!this.manualMode) {
+          this.setManualMode(true);
+        }
+        e.preventDefault();
+        return;
+      }
+
+      if ((e.code === 'KeyE' || e.code === 'Space') && this.manualMode) {
+        e.preventDefault();
+        this._interactNearest();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+    });
 
     this.canvas.addEventListener('mousedown', (e) => {
       this.drag.active = true;
@@ -475,7 +551,35 @@ export class ForestWorld {
       return p.life > 0;
     });
 
-    updateGnomeTasks(this, dt, speedMult, STATIONS);
+    if (this.manualMode) {
+      let vx = 0;
+      let vy = 0;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) vx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) vx += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) vy -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) vy += 1;
+
+      if ((vx !== 0 || vy !== 0) && !this.gnome.inWell) {
+        const len = Math.hypot(vx, vy);
+        const speed = 150 * speedMult;
+        this.gnome.x = Math.max(40, Math.min(WORLD_W - 40, this.gnome.x + (vx / len) * speed * dt));
+        this.gnome.y = Math.max(40, Math.min(WORLD_H - 40, this.gnome.y + (vy / len) * speed * dt));
+        if (vx !== 0) this.gnome.facing = vx > 0 ? 1 : -1;
+        this.gnome.walkPhase += dt * 9;
+        this.gnome.state = 'walking';
+        this.gnome.actionLabel = 'Explorando';
+      } else {
+        this.gnome.state = 'idle';
+        this.gnome.actionLabel = 'Manual (WASD)';
+      }
+
+      const lerp = 1 - Math.exp(-7 * dt);
+      this.cam.x += (this.gnome.x - this.cam.x) * lerp;
+      this.cam.y += (this.gnome.y - this.cam.y) * lerp;
+      this.cam.clamp();
+    } else {
+      updateGnomeTasks(this, dt, speedMult, STATIONS);
+    }
   }
 
   _randomPetPoint() {
@@ -698,97 +802,105 @@ export class ForestWorld {
     });
   }
 
+  _drawSingleFarmPet(ctx, pet, now) {
+    const bob = pet.walking
+      ? Math.abs(Math.sin(pet.walkPhase)) * 3.5
+      : Math.sin(now / 420 + pet.walkPhase) * 1.2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(pet.x, pet.y + 3, 15, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spriteId = PET_SPRITES[pet.species];
+    const drawn = spriteId
+      ? drawSprite(ctx, spriteId, pet.x, pet.y - 16 - bob, 42, 42, now, { flipX: pet.facing < 0 })
+      : false;
+
+    if (!drawn) {
+      ctx.fillStyle = '#3b5d44';
+      ctx.beginPath();
+      ctx.arc(pet.x, pet.y - 16 - bob, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pet.emoji || '🐾', pet.x, pet.y - 16 - bob);
+    }
+
+    if (pet.equipped) {
+      const label = `★ ${pet.species}`;
+      ctx.font = '600 10px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const bx = pet.x - tw / 2 - 5;
+      const by = pet.y - 48 - bob;
+      ctx.fillStyle = 'rgba(14, 24, 18, 0.78)';
+      ctx.fillRect(bx, by, tw + 10, 14);
+      ctx.fillStyle = '#f5d76e';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, pet.x, by + 7.5);
+    }
+
+    ctx.restore();
+  }
+
   _drawFarmPets(ctx, now) {
     for (const pet of this.farmPets) {
-      const bob = pet.walking
-        ? Math.abs(Math.sin(pet.walkPhase)) * 3.5
-        : Math.sin(now / 420 + pet.walkPhase) * 1.2;
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.beginPath();
-      ctx.ellipse(pet.x, pet.y + 3, 15, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const spriteId = PET_SPRITES[pet.species];
-      const drawn = spriteId
-        ? drawSprite(ctx, spriteId, pet.x, pet.y - 16 - bob, 42, 42, now, { flipX: pet.facing < 0 })
-        : false;
-
-      if (!drawn) {
-        ctx.fillStyle = '#3b5d44';
-        ctx.beginPath();
-        ctx.arc(pet.x, pet.y - 16 - bob, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = '18px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(pet.emoji || '🐾', pet.x, pet.y - 16 - bob);
-      }
-
-      if (pet.equipped) {
-        const label = `★ ${pet.species}`;
-        ctx.font = '600 10px system-ui, sans-serif';
-        const tw = ctx.measureText(label).width;
-        const bx = pet.x - tw / 2 - 5;
-        const by = pet.y - 48 - bob;
-        ctx.fillStyle = 'rgba(14, 24, 18, 0.78)';
-        ctx.fillRect(bx, by, tw + 10, 14);
-        ctx.fillStyle = '#f5d76e';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, pet.x, by + 7.5);
-      }
-
-      ctx.restore();
+      this._drawSingleFarmPet(ctx, pet, now);
     }
+  }
+
+  _drawSingleOrderVisitor(ctx, v, now) {
+    const moving = v.state === 'arriving' || v.state === 'leaving';
+    const bob = moving ? Math.abs(Math.sin(v.phase)) * 3.5 : Math.sin(v.phase) * 1.4;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(v.x, v.y + 4, 18, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spriteId = CREATURE_SPRITES[v.creatureName];
+    const drawn = spriteId
+      ? drawSprite(ctx, spriteId, v.x, v.y - 20 - bob, 56, 56, now, { flipX: v.facing < 0 })
+      : false;
+
+    if (!drawn) {
+      ctx.fillStyle = '#4e3e63';
+      ctx.beginPath();
+      ctx.arc(v.x, v.y - 20 - bob, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(v.emoji || '🛍️', v.x, v.y - 20 - bob);
+    }
+
+    ctx.font = '600 10px system-ui, sans-serif';
+    const tw = ctx.measureText(v.creatureName).width;
+    const bw = tw + 12;
+    const bh = 16;
+    const bx = v.x - bw / 2;
+    const by = v.y - 56 - bob;
+    ctx.fillStyle = 'rgba(20, 28, 22, 0.82)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = 'rgba(245, 215, 110, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = '#f5e6b3';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(v.creatureName, v.x, by + bh / 2 + 0.5);
+
+    ctx.restore();
   }
 
   _drawOrderVisitors(ctx, now) {
     const all = [...this.orderVisitors, ...this.leavingVisitors].sort((a, b) => a.y - b.y);
     for (const v of all) {
-      const moving = v.state === 'arriving' || v.state === 'leaving';
-      const bob = moving ? Math.abs(Math.sin(v.phase)) * 3.5 : Math.sin(v.phase) * 1.4;
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-      ctx.beginPath();
-      ctx.ellipse(v.x, v.y + 4, 18, 6.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const spriteId = CREATURE_SPRITES[v.creatureName];
-      const drawn = spriteId
-        ? drawSprite(ctx, spriteId, v.x, v.y - 20 - bob, 56, 56, now, { flipX: v.facing < 0 })
-        : false;
-
-      if (!drawn) {
-        ctx.fillStyle = '#4e3e63';
-        ctx.beginPath();
-        ctx.arc(v.x, v.y - 20 - bob, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = '22px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(v.emoji || '🛍️', v.x, v.y - 20 - bob);
-      }
-
-      ctx.font = '600 10px system-ui, sans-serif';
-      const tw = ctx.measureText(v.creatureName).width;
-      const bw = tw + 12;
-      const bh = 16;
-      const bx = v.x - bw / 2;
-      const by = v.y - 56 - bob;
-      ctx.fillStyle = 'rgba(20, 28, 22, 0.82)';
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = 'rgba(245, 215, 110, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, bw, bh);
-      ctx.fillStyle = '#f5e6b3';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(v.creatureName, v.x, by + bh / 2 + 0.5);
-
-      ctx.restore();
+      this._drawSingleOrderVisitor(ctx, v, now);
     }
   }
 
@@ -808,40 +920,7 @@ export class ForestWorld {
     drawRiverAndBridges(ctx, WORLD_H, now);
     drawVillagePlaza(ctx, STATIONS.well, now);
     drawNpcFarms(ctx, NPC_FARMS, now);
-
-    for (const h of NPC_HOUSES) {
-      drawMushroomHouse(ctx, h.x, h.y, h.cap, h.name, now);
-    }
-
-    drawMushroomHouse(ctx, STATIONS.home.x, STATIONS.home.y, '#c4453a', 'Sua Casa', now);
-    const isWorkingAlchemy = this.currentTask?.type === 'craft' && this.gnome.state === 'working';
-    drawAlchemyBench(ctx, STATIONS.alchemy, isWorkingAlchemy, now);
-    drawMarketStall(ctx, STATIONS.market, now);
-    drawDungeonWell(ctx, STATIONS.well, this.state.dungeon.active, now);
     drawPlayerPlots(ctx, this.plotRects, this.state.plots, this.hoveredPlot, now);
-
-    for (const npc of this.npcs) {
-      drawGnomeCharacter(ctx, npc.x, npc.y, npc.facing, npc.phase, npc.hat, npc.tunic, npc.name, false, now);
-    }
-
-    this._drawFarmPets(ctx, now);
-    this._drawOrderVisitors(ctx, now);
-
-    if (!this.gnome.inWell) {
-      drawGnomeCharacter(
-        ctx,
-        this.gnome.x,
-        this.gnome.y,
-        this.gnome.facing,
-        this.gnome.walkPhase,
-        '#c84b3e',
-        '#3c7a4d',
-        this.gnome.actionLabel,
-        this.gnome.state === 'idle' && this.gnome.actionLabel === 'Cachimbo & Pausa',
-        now,
-        true
-      );
-    }
 
     const halfW = this.viewW / (2 * this.cam.zoom);
     const halfH = this.viewH / (2 * this.cam.zoom);
@@ -853,10 +932,105 @@ export class ForestWorld {
       maxY: this.cam.y + halfH + margin
     };
 
-    drawTrees(ctx, this.trees, now, viewBounds);
+    const yItems = [];
+
+    for (let i = 0; i < this.trees.length; i++) {
+      const t = this.trees[i];
+      if (
+        t.x < viewBounds.minX ||
+        t.x > viewBounds.maxX ||
+        t.y < viewBounds.minY ||
+        t.y > viewBounds.maxY
+      ) {
+        continue;
+      }
+      yItems.push({ y: t.y, draw: () => drawSingleTree(ctx, t, i, now) });
+    }
+
+    for (const h of NPC_HOUSES) {
+      yItems.push({ y: h.y, draw: () => drawMushroomHouse(ctx, h.x, h.y, h.cap, h.name, now) });
+    }
+
+    yItems.push({
+      y: STATIONS.home.y,
+      draw: () => drawMushroomHouse(ctx, STATIONS.home.x, STATIONS.home.y, '#c4453a', 'Sua Casa', now)
+    });
+
+    const isWorkingAlchemy = this.currentTask?.type === 'craft' && this.gnome.state === 'working';
+    yItems.push({
+      y: STATIONS.alchemy.y,
+      draw: () => drawAlchemyBench(ctx, STATIONS.alchemy, isWorkingAlchemy, now)
+    });
+
+    yItems.push({
+      y: STATIONS.market.y,
+      draw: () => drawMarketStall(ctx, STATIONS.market, now)
+    });
+
+    yItems.push({
+      y: STATIONS.well.y,
+      draw: () => drawDungeonWell(ctx, STATIONS.well, this.state.dungeon.active, now)
+    });
+
+    for (const npc of this.npcs) {
+      yItems.push({
+        y: npc.y,
+        draw: () =>
+          drawGnomeCharacter(ctx, npc.x, npc.y, npc.facing, npc.phase, npc.hat, npc.tunic, npc.name, false, now)
+      });
+    }
+
+    for (const pet of this.farmPets) {
+      yItems.push({ y: pet.y, draw: () => this._drawSingleFarmPet(ctx, pet, now) });
+    }
+
+    for (const v of this.orderVisitors) {
+      yItems.push({ y: v.y, draw: () => this._drawSingleOrderVisitor(ctx, v, now) });
+    }
+    for (const v of this.leavingVisitors) {
+      yItems.push({ y: v.y, draw: () => this._drawSingleOrderVisitor(ctx, v, now) });
+    }
+
+    if (!this.gnome.inWell) {
+      yItems.push({
+        y: this.gnome.y,
+        draw: () =>
+          drawGnomeCharacter(
+            ctx,
+            this.gnome.x,
+            this.gnome.y,
+            this.gnome.facing,
+            this.gnome.walkPhase,
+            '#c84b3e',
+            '#3c7a4d',
+            this.gnome.actionLabel,
+            this.gnome.state === 'idle' && this.gnome.actionLabel === 'Cachimbo & Pausa',
+            now,
+            true
+          )
+      });
+    }
+
+    yItems.sort((a, b) => a.y - b.y);
+    for (const item of yItems) {
+      item.draw();
+    }
+
     drawParticlesAndTexts(ctx, this.particles, this.floatingTexts);
     drawFireflies(ctx, this.fireflies);
 
     ctx.restore();
+
+    // Vinheta atmosférica estilo Don't Starve
+    const cx = this.viewW / 2;
+    const cy = this.viewH / 2;
+    const innerR = Math.min(this.viewW, this.viewH) * 0.36;
+    const outerR = Math.hypot(this.viewW, this.viewH) * 0.56;
+    const vignette = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    vignette.addColorStop(0, 'rgba(12, 8, 4, 0)');
+    vignette.addColorStop(0.65, 'rgba(18, 12, 6, 0.14)');
+    vignette.addColorStop(1, 'rgba(10, 7, 4, 0.44)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, this.viewW, this.viewH);
   }
 }
