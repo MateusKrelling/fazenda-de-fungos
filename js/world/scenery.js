@@ -847,8 +847,9 @@ export function drawPlayerPlots(ctx, plotRects, plots, hoveredPlot, now) {
 
 export function drawGnomeCharacter(ctx, x, y, facing, walkPhase, hatColor, tunicColor, label, smoking, now, isPlayer = false) {
   const spriteId = isPlayer ? 'gnomo-heroi-ds' : NPC_SPRITES[label] || 'fazenda-npc-bramble';
-  const size = isPlayer ? 72 : 56;
-  const drew = drawSprite(ctx, spriteId, x, y - (isPlayer ? 14 : 8), size, size, now, { flipX: facing < 0 });
+  const isDs = spriteId.endsWith('-ds');
+  const size = isDs ? 72 : 56;
+  const drew = drawSprite(ctx, spriteId, x, y - (isDs ? 14 : 8), size, size, now, { flipX: facing < 0 });
 
   ctx.save();
   ctx.translate(x, y);

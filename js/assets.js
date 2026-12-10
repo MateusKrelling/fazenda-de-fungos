@@ -12,6 +12,13 @@ export const SPRITE_META = {
   // Personagens
   'fazenda-gnomo-heroi': ANIM_16_32,
   'gnomo-heroi-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'npc-bramble-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'npc-lumi-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'npc-pipoca-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'pet-sapo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'pet-coruja-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'pet-texugo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'pet-raposa-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'fazenda-npc-bramble': ANIM_16_32,
   'fazenda-npc-lumi': ANIM_16_32,
   'fazenda-npc-pipoca': ANIM_16_32,
@@ -204,9 +211,9 @@ export const ENEMY_SPRITES = {
 };
 
 export const NPC_SPRITES = {
-  'Vovô Bramble': 'fazenda-npc-bramble',
-  'Tia Lumi': 'fazenda-npc-lumi',
-  'Mestre Pipoca': 'fazenda-npc-pipoca',
+  'Vovô Bramble': 'npc-bramble-ds',
+  'Tia Lumi': 'npc-lumi-ds',
+  'Mestre Pipoca': 'npc-pipoca-ds',
   'Guardião da Praça': 'fazenda-npc-guardiao'
 };
 
@@ -220,10 +227,10 @@ export const HOUSE_SPRITES = {
 };
 
 export const PET_SPRITES = {
-  'Sapo-Cogumelo': 'pet-sapo-cogumelo',
-  'Raposa-Esporo': 'pet-raposa-esporo',
-  'Coruja-Lunar': 'pet-coruja-lunar',
-  'Texugo-Musgo': 'pet-texugo-musgo',
+  'Sapo-Cogumelo': 'pet-sapo-ds',
+  'Raposa-Esporo': 'pet-raposa-ds',
+  'Coruja-Lunar': 'pet-coruja-ds',
+  'Texugo-Musgo': 'pet-texugo-ds',
   'Cervo-Brilho': 'pet-cervo-brilho',
   'Dragão-Fúngico': 'pet-dragao-fungico'
 };
