@@ -20,6 +20,15 @@ export const SPRITE_META = {
   'pet-texugo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'pet-raposa-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'boss-aranha-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-aranha-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-besouro-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-morcego-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-limo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-espectro-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'inimigo-guardiao-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'chefe-esporo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'chefe-espectro-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'chefe-golem-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'fazenda-npc-bramble': ANIM_16_32,
   'fazenda-npc-lumi': ANIM_16_32,
   'fazenda-npc-pipoca': ANIM_16_32,
@@ -199,16 +208,16 @@ export const ITEM_SPRITES = {
 };
 
 export const ENEMY_SPRITES = {
-  'Sombra Rastejante': 'fazenda-inimigo-aranha',
-  'Besouro de Esporo': 'fazenda-inimigo-besouro',
-  'Morcego Sombrio': 'fazenda-inimigo-morcego',
-  'Limo Fúngico': 'fazenda-inimigo-limo',
-  'Espectro da Raiz': 'fazenda-inimigo-espectro',
-  'Guardião do Abismo': 'fazenda-inimigo-guardiao-abismo',
-  'Senhor dos Esporos Sombrios': 'fazenda-chefe-esporo-corrompido',
+  'Sombra Rastejante': 'inimigo-aranha-ds',
+  'Besouro de Esporo': 'inimigo-besouro-ds',
+  'Morcego Sombrio': 'inimigo-morcego-ds',
+  'Limo Fúngico': 'inimigo-limo-ds',
+  'Espectro da Raiz': 'inimigo-espectro-ds',
+  'Guardião do Abismo': 'inimigo-guardiao-ds',
+  'Senhor dos Esporos Sombrios': 'chefe-esporo-ds',
   'Aranha Ancestral do Poço': 'boss-aranha-ds',
-  'Espectro das Raízes Profundas': 'fazenda-chefe-espectro-raizes',
-  'Golem de Pedra e Musgo': 'fazenda-chefe-golem-musgo'
+  'Espectro das Raízes Profundas': 'chefe-espectro-ds',
+  'Golem de Pedra e Musgo': 'chefe-golem-ds'
 };
 
 export const NPC_SPRITES = {
