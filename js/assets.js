@@ -19,6 +19,7 @@ export const SPRITE_META = {
   'pet-coruja-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'pet-texugo-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'pet-raposa-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
+  'boss-aranha-ds': { w: 256, h: 256, frames: 16, fps: 16, animated: true },
   'fazenda-npc-bramble': ANIM_16_32,
   'fazenda-npc-lumi': ANIM_16_32,
   'fazenda-npc-pipoca': ANIM_16_32,
@@ -205,7 +206,7 @@ export const ENEMY_SPRITES = {
   'Espectro da Raiz': 'fazenda-inimigo-espectro',
   'Guardião do Abismo': 'fazenda-inimigo-guardiao-abismo',
   'Senhor dos Esporos Sombrios': 'fazenda-chefe-esporo-corrompido',
-  'Aranha Ancestral do Poço': 'fazenda-chefe-aranha-corrompida',
+  'Aranha Ancestral do Poço': 'boss-aranha-ds',
   'Espectro das Raízes Profundas': 'fazenda-chefe-espectro-raizes',
   'Golem de Pedra e Musgo': 'fazenda-chefe-golem-musgo'
 };
